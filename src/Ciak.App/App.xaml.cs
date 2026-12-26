@@ -1,6 +1,10 @@
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Markup;
+using System.Windows.Media;
 using Ciak.Core;
 
 namespace Ciak.App;
@@ -11,6 +15,21 @@ public partial class App : Application
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool AttachConsole(int pid);
 
+    private Mutex? _single;
+
+    public App()
+    {
+        // Su questo PC le finestre WPF disegnate dalla scheda restano bianche, anche una di prova con un solo pulsante.
+        // Il rendering software basta per questa interfaccia e non toglie VRAM alla generazione.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+        // L'interfaccia è in italiano anche se Windows usa un'altra lingua.
+        // Va impostato qui: dentro OnStartup, che è async, la scelta si perderebbe alla fine del metodo.
+        var it = CultureInfo.GetCultureInfo("it-IT");
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = it;
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = it;
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage("it-IT")));
+    }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -20,7 +39,23 @@ public partial class App : Application
             Shutdown(await RunSelfTest() ? 0 : 1);
             return;
         }
-        new MainWindow().Show();
+        // Due copie insieme si contenderebbero scheda, impostazioni e cronologia.
+        _single = new Mutex(true, @"Local\" + AppInfo.Name + ".unica", out bool first);
+        if (!first)
+        {
+            MessageBox.Show($"{AppInfo.Name} è già aperto.", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown(0);
+            return;
+        }
+        DispatcherUnhandledException += (_, x) =>
+        {
+            Directory.CreateDirectory(AppInfo.LogDir);
+            File.AppendAllText(Path.Combine(AppInfo.LogDir, "errori.log"), $"{DateTime.Now:s} {x.Exception}\n\n");
+            MessageBox.Show($"Si è verificato un errore imprevisto:\n\n{x.Exception.Message}\n\nI dettagli sono in {AppInfo.LogDir}.", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+            x.Handled = true;
+        };
+        MainWindow = new MainWindow();
+        MainWindow.Show();
     }
 
     private static async Task<bool> RunSelfTest()

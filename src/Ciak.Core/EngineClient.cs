@@ -59,6 +59,8 @@ public sealed class EngineClient(HttpClient http)
         return n?["output_formats_by_mode"]?["vid_gen"]?.AsArray().Any(x => (string?)x == "mp4") == true;
     }
 
+    public async Task<EngineOptions> OptionsAsync(CancellationToken ct = default) => EngineOptions.Parse(await http.GetStringAsync(Api + "capabilities", ct));
+
     public async Task<List<ServerFile>> FilesAsync(CancellationToken ct = default)
     {
         var n = JsonNode.Parse(await http.GetStringAsync(Api + "model-files", ct));
@@ -143,4 +145,14 @@ public sealed class EngineClient(HttpClient http)
 
     private static bool SamePath(string a, string b) =>
         string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+}
+
+public sealed record EngineOptions(IReadOnlyList<string> Samplers, IReadOnlyList<string> Schedulers)
+{
+    public static EngineOptions Parse(string capabilities)
+    {
+        var n = JsonNode.Parse(capabilities);
+        List<string> L(string k) => n?[k]?.AsArray().Select(x => (string)x!).ToList() ?? [];
+        return new(L("samplers"), L("schedulers"));
+    }
 }

@@ -1,0 +1,315 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Ciak.Core;
+
+namespace Ciak.App.ViewModels;
+
+public sealed class QueueItem(VideoRequest request) : Observable
+{
+    public VideoRequest Request { get; } = request;
+    public string Prompt => Request.Prompt;
+    public string Summary => Labels.Summary(Request);
+    private string _state = "In attesa";
+    public string State { get => _state; set => Set(ref _state, value); }
+}
+
+public sealed class GenerateViewModel : Observable
+{
+    private const long OthersLimit = 2L << 30;
+    private readonly MainViewModel _m;
+    private readonly DispatcherTimer _timer;
+    private readonly Stopwatch _clock = new();
+    private CancellationTokenSource? _cts;
+    private VideoRequest? _last;
+    private bool _starting;
+
+    public GenerateViewModel(MainViewModel m)
+    {
+        _m = m;
+        GenerateCommand = new(async () => { if (IsWorking) Cancel(); else await EnqueueAsync(FromScreen()); }, () => IsWorking ? !IsCancelling : CanAdd);
+        AddCommand = new(async () => await EnqueueAsync(FromScreen()), () => IsWorking && CanAdd);
+        RemoveCommand = new(p => { if (p is QueueItem q) Queue.Remove(q); Raise(nameof(HasQueue)); });
+        SameSeedCommand = new(async () => { if (_last is { } l) await EnqueueAsync(FromScreen(l.Seed)); }, () => _last is not null && CanAdd);
+        VariantCommand = new(async () => { if (_last is { } l) await EnqueueAsync(l with { Seed = VideoRequest.NewSeed() }); }, () => _last is not null);
+        OpenFolderCommand = new(() => { if (ResultFile is { } f) MainViewModel.ShowInFolder(f); });
+        OpenFileCommand = new(() => { if (ResultFile is { } f && File.Exists(f)) MainViewModel.Shell(f); });
+        GoSettings = new(() => _m.Page = 2);
+        GoModels = new(() => _m.Page = 1);
+        _timer = new(TimeSpan.FromSeconds(1), DispatcherPriority.Background, async (_, _) => await TickAsync(), Dispatcher.CurrentDispatcher);
+    }
+
+    public Command GenerateCommand { get; }
+    public Command AddCommand { get; }
+    public Command RemoveCommand { get; }
+    public Command SameSeedCommand { get; }
+    public Command VariantCommand { get; }
+    public Command OpenFolderCommand { get; }
+    public Command OpenFileCommand { get; }
+    public Command GoSettings { get; }
+    public Command GoModels { get; }
+    public Command OpenLog => _m.OpenLog;
+
+    private string _prompt = "";
+    public string Prompt { get => _prompt; set => Set(ref _prompt, value); }
+
+    public ObservableCollection<QueueItem> Queue { get; } = [];
+    public bool HasQueue => Queue.Count > 0;
+
+    public IReadOnlyList<ModelSet> ReadySets { get; private set; } = [];
+    public bool HasSets => ReadySets.Count > 0;
+    public bool ShowInvite => !HasSets;
+    public string InviteText => _m.EngineError is not null ? "Il motore non è disponibile: " + _m.EngineError
+        : _m.Recipes.Count == 0 ? "Sto preparando l'elenco dei modelli..."
+        : "Non c'è ancora un modello pronto. " + (_m.Sets.FirstOrDefault(s => s.Recipe.Id == "wan22-ti2v-5b") is { } w ? $"Per il set consigliato {w.Status}. " : "") + "Scarica il set consigliato o aggiungi i tuoi file.";
+
+    private ModelSet? _set;
+    public ModelSet? SelectedSet
+    {
+        get => _set;
+        set
+        {
+            if (!Set(ref _set, value) || value is null) return;
+            if (_m.Settings.LastSetKey != value.Key) { _m.Settings.LastSetKey = value.Key; _m.Save(); }
+            RaiseSummary();
+            _m.SettingsPage.Refresh();
+        }
+    }
+
+    public string Summary => SelectedSet is { } s ? Labels.Summary(VideoRequest.From(_m.Settings, s, "")) : Labels.Summary(_m.Settings);
+    /// <summary>Avviso per i video lunghi, visibile prima di generare.</summary>
+    public string? LengthNotice => SelectedSet is not { } s ? null
+        : VideoRequest.From(_m.Settings, s, "").Plan is { IsChained: true } p ? $"Il video è composto da {p.Segments.Count} parti unite tra loro: dopo alcune parti colori e soggetto possono cambiare."
+        : _m.Settings.DurationSeconds > Frames.MaxSeconds(s.Recipe) ? $"Questo modello arriva al massimo a {Frames.MaxSeconds(s.Recipe)} secondi." : null;
+
+    private void RaiseSummary() { Raise(nameof(Summary)); Raise(nameof(LengthNotice)); }
+
+    public void Refresh()
+    {
+        ReadySets = [.. _m.Sets.Where(s => s.IsReady)];
+        var keep = _set?.Key ?? _m.Settings.LastSetKey;
+        _set = ReadySets.FirstOrDefault(s => s.Key == keep) ?? ReadySets.FirstOrDefault(s => s.Recipe.Id == "wan22-ti2v-5b") ?? ReadySets.FirstOrDefault();
+        foreach (var p in new[] { nameof(ReadySets), nameof(HasSets), nameof(ShowInvite), nameof(InviteText), nameof(SelectedSet) }) Raise(p);
+        RaiseSummary();
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+    }
+
+    private bool CanAdd => !_starting && SelectedSet is not null && !string.IsNullOrWhiteSpace(Prompt);
+    private VideoRequest? FromScreen(long? seed = null) => SelectedSet is { } s ? VideoRequest.From(_m.Settings, s, Prompt, seed) : null;
+
+    // ---- stato del lavoro ----
+    private bool _working;
+    public bool IsWorking { get => _working; private set { if (Set(ref _working, value)) { Raise(nameof(MainButton)); Raise(nameof(ShowPlaceholder)); } } }
+    private bool _cancelling;
+    public bool IsCancelling { get => _cancelling; private set { if (Set(ref _cancelling, value)) Raise(nameof(MainButton)); } }
+    public string MainButton => IsCancelling ? "Annullo..." : IsWorking ? "Annulla" : "Genera";
+    private string _stage = "";
+    public string StageText { get => _stage; private set => Set(ref _stage, value); }
+    private string? _notice;
+    public string? Notice { get => _notice; private set => Set(ref _notice, value); }
+    private string _time = "";
+    public string TimeText { get => _time; private set => Set(ref _time, value); }
+    private double _progress;
+    public double Progress { get => _progress; private set => Set(ref _progress, value); }
+    private bool _indeterminate;
+    public bool IsIndeterminate { get => _indeterminate; private set => Set(ref _indeterminate, value); }
+    private BitmapImage? _preview;
+    public BitmapImage? Preview { get => _preview; private set { if (Set(ref _preview, value)) Raise(nameof(ShowPlaceholder)); } }
+    private string? _result;
+    public string? ResultFile { get => _result; private set { if (Set(ref _result, value)) { Raise(nameof(ResultUri)); Raise(nameof(ShowPlaceholder)); } } }
+    public Uri? ResultUri => _result is null ? null : new Uri(_result);
+    private string _resultText = "";
+    public string ResultText { get => _resultText; private set => Set(ref _resultText, value); }
+    public bool ShowPlaceholder => !IsWorking && ResultFile is null && Preview is null;
+    private string? _error;
+    public string? Error { get => _error; private set => Set(ref _error, value); }
+    private string _vram = "";
+    public string VramText { get => _vram; private set => Set(ref _vram, value); }
+    private double _vramPercent;
+    public double VramPercent { get => _vramPercent; private set => Set(ref _vramPercent, value); }
+
+    private double? _estimate;
+
+    private async Task TickAsync()
+    {
+        if (IsWorking) UpdateTime();
+        var name = GpuDevices.Choose(_m.Devices, _m.Settings.GpuName)?.Name;
+        if (name is null) return;
+        if (await Task.Run(() => _m.GpuMemory.Read(name)) is { } u)
+        {
+            VramText = $"VRAM {(double)u.Used / (1L << 30):N1} di {(double)u.Total / (1L << 30):N1} GB";
+            VramPercent = u.Total > 0 ? 100.0 * u.Used / u.Total : 0;
+        }
+    }
+
+    private void UpdateTime()
+    {
+        var t = $"Tempo trascorso {Labels.Time(_clock.Elapsed)}";
+        if (_estimate is { } e) t += _clock.Elapsed.TotalSeconds < e ? $" · circa {Labels.Time(TimeSpan.FromSeconds(e - _clock.Elapsed.TotalSeconds))} rimanenti" : " · quasi finito";
+        TimeText = t;
+    }
+
+    public async Task EnqueueAsync(VideoRequest? q)
+    {
+        if (q is null || _starting) return;
+        Error = null;
+        _starting = true;
+        try
+        {
+            if (q.Set.NeedsBaseDownload(q.Quality))
+            {
+                if (await _m.AskAsync("Manca il modello per \"Massima\"", "La qualità \"Massima\" usa il modello Wan 2.2 5B base (5,4 GB), che non c'è ancora. Vuoi scaricarlo?", "Scarica", "Non ora") == 0)
+                {
+                    _m.Page = 1;
+                    _m.Models.DownloadBase.Execute(null);
+                }
+                return;
+            }
+            if (!IsWorking && !await ResourcesOkAsync(q)) return;
+            Queue.Add(new(q));
+            Raise(nameof(HasQueue));
+        }
+        finally { _starting = false; }
+        if (!IsWorking) await RunQueueAsync();
+    }
+
+    /// <summary>Avvisa se altri programmi occupano la VRAM o se la RAM libera non basta per il set.</summary>
+    private async Task<bool> ResourcesOkAsync(VideoRequest q)
+    {
+        var name = GpuDevices.Choose(_m.Devices, _m.Settings.GpuName)?.Name ?? "";
+        var u = await Task.Run(() => _m.GpuMemory.Read(name));
+        if (u is not null && u.OthersThan(_m.Server.ProcessId) is var others && others > OthersLimit)
+        {
+            var top = u.Processes.Where(p => p.Pid != _m.Server.ProcessId).GroupBy(p => p.Name).Select(g => (g.Key, Bytes: g.Sum(p => p.Bytes))).OrderByDescending(p => p.Bytes).Take(4);
+            var list = string.Join("\n", top.Select(p => $"• {Labels.Program(p.Key)}: {Labels.Gb(p.Bytes)}"));
+            if (await _m.AskAsync("La memoria della scheda è occupata", $"Altri programmi usano {Labels.Gb(others)} di VRAM:\n\n{list}\n\nSe hai un modello caricato in LM Studio, scaricalo prima di continuare. Altrimenti la generazione può essere molto lenta o fallire.", "Genera comunque", "Annulla") != 0) return false;
+        }
+        long need = q.Set.TotalBytes(q.Quality), free = SystemMemory.FreeRam();
+        if (!_m.Server.IsRunning || q.Set.Key != _lastKey)
+            if (need > free && await _m.AskAsync("Poca RAM libera", $"I file di questo modello pesano {Labels.Gb(need)}, ma la RAM libera è {Labels.Gb(free)}. Può funzionare, ma lentamente. Chiudere altri programmi aiuta.", "Genera comunque", "Annulla") != 0) return false;
+        return true;
+    }
+    private string? _lastKey;
+
+    private async Task RunQueueAsync()
+    {
+        IsWorking = true;
+        try
+        {
+            while (Queue.FirstOrDefault() is { } item)
+            {
+                Queue.RemoveAt(0);
+                Raise(nameof(HasQueue));
+                await RunOneAsync(item.Request);
+            }
+        }
+        finally
+        {
+            IsWorking = false;
+            // Senza un clic WPF non si accorge che i pulsanti sono di nuovo utilizzabili.
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    private async Task RunOneAsync(VideoRequest q)
+    {
+        _cts = new();
+        _clock.Restart();
+        _estimate = _m.Settings.Timings.TryGetValue(q.TimingKey, out var t) ? t : null;
+        (Preview, ResultFile, Notice, StageText, Progress, IsIndeterminate) = (null, null, null, "Preparo il motore", 0, true);
+        UpdateTime();
+        var progress = new Progress<GenProgress>(OnProgress);
+        bool wasUntried = RecipeGroups.IsUntried(q.Set.Recipe, _m.Settings);
+        try
+        {
+            var token = _cts.Token;
+            var v = await Task.Run(() => _m.Generator.GenerateAsync(q, progress, token));
+            _last = q;
+            _lastKey = q.Set.Key;
+            ResultText = $"{Labels.Summary(q)} · seme {q.Seed} · fatto in {Labels.Time(v.Elapsed)}";
+            Preview = null;
+            ResultFile = v.File;
+            await _m.History.AddAsync(q, v);
+            if (wasUntried) _m.Rebuild();
+        }
+        catch (OperationCanceledException) { Preview = null; ResultText = ""; }
+        catch (GenerationException e) when (e.NeedsImage)
+        {
+            Fail(e.Message);
+            if (await _m.AskAsync("Questo modello non parte dal testo", $"{q.Set.Recipe.Name} richiede un'immagine di partenza, che questa versione non permette di caricare. Vuoi nasconderlo dall'elenco?", "Nascondi", "Lascialo visibile") == 0)
+            {
+                _m.Settings.HiddenRecipes.Add(q.Set.Recipe.Id);
+                _m.Save();
+                _m.Rebuild();
+            }
+        }
+        catch (GenerationException e) when (e.SuggestLowerResolution && q.Quality != Quality.Bozza)
+        {
+            Fail(e.Message);
+            var lower = q.Quality == Quality.Veloce ? Quality.Bozza : Quality.Veloce;
+            var (w, h) = Profiles.Resolution(q.Set.Recipe, lower, q.Aspect);
+            if (await _m.AskAsync("Risoluzione troppo alta", $"{e.Message}\n\nVuoi riprovare con la qualità \"{lower}\" ({w}×{h})? Le impostazioni restano quelle che hai scelto.", $"Riprova in {lower}", "No") == 0)
+            {
+                Error = null;
+                Queue.Insert(0, new(q with { Quality = lower }));
+            }
+        }
+        catch (Exception e) when (e is CiakException or HttpRequestException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            Fail(e is CiakException ? e.Message : "Qualcosa è andato storto: " + e.Message);
+        }
+        finally
+        {
+            _clock.Stop();
+            _cts.Dispose();
+            _cts = null;
+            (IsCancelling, Notice, StageText, TimeText) = (false, null, "", "");
+        }
+    }
+
+    private void Fail(string text) { Preview = null; Error = text; _m.Server.Note("mostrato all'utente: " + text); }
+
+    private void OnProgress(GenProgress p)
+    {
+        if (_cts is null || IsCancelling) return;
+        StageText = p.Text;
+        Notice = p.Notice;
+        // La barra riguarda il passaggio in corso, non tutto il lavoro: per questo accanto c'è sempre il nome del passaggio.
+        IsIndeterminate = p.Total is null or 0;
+        Progress = p.Total > 0 ? 100.0 * (p.Done ?? 0) / p.Total.Value : 0;
+        if (p.Preview is { } png) Preview = ToImage(png);
+    }
+
+    private static BitmapImage? ToImage(byte[] png)
+    {
+        try
+        {
+            var b = new BitmapImage();
+            b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.StreamSource = new MemoryStream(png); b.EndInit(); b.Freeze();
+            return b;
+        }
+        catch (NotSupportedException) { return null; }
+    }
+
+    private void Cancel()
+    {
+        if (_cts is null) return;
+        IsCancelling = true;
+        StageText = "Annullo il video in corso";
+        IsIndeterminate = true;
+        _cts.Cancel();
+    }
+    public void CancelAll() { _timer.Stop(); Queue.Clear(); _cts?.Cancel(); }
+
+    /// <summary>Riporta sulla schermata tutto quello che serve per rifare un video della cronologia.</summary>
+    public void Reuse(HistoryEntry e)
+    {
+        Prompt = e.Prompt;
+        if (ReadySets.FirstOrDefault(s => s.Key == e.SetKey) is { } s) SelectedSet = s;
+        RaiseSummary();
+        _m.Page = 0;
+    }
+}

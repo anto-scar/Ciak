@@ -72,3 +72,19 @@ public static partial class ModelImporter
             throw new CiakException($"Spazio insufficiente: servono {(bytes + margin) / 1e9:N1} GB, ma sul disco ce ne sono {free / 1e9:N1} liberi.");
     }
 }
+
+public static partial class FileLinks
+{
+    // Pack = 4: in Windows le date sono coppie di interi a 32 bit, senza spazio di allineamento prima.
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct Info { public uint Attr; public long Created, Accessed, Written; public uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow; }
+    [LibraryImport("kernel32.dll", SetLastError = true)][return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle h, out Info i);
+
+    /// <summary>Quanti nomi ha il file sul disco: più di uno vuol dire che toglierne uno non elimina i dati.</summary>
+    public static int Count(string path)
+    {
+        try { using var h = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return GetFileInformationByHandle(h, out var i) ? (int)i.Links : 1; }
+        catch (IOException) { return 1; }
+    }
+}
