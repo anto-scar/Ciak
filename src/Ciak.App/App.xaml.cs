@@ -19,6 +19,7 @@ public partial class App : Application
 
     public App()
     {
+        AppInfo.AddRuntimeToPath();
         // Su questo PC le finestre WPF disegnate dalla scheda restano bianche, anche una di prova con un solo pulsante.
         // Il rendering software basta per questa interfaccia e non toglie VRAM alla generazione.
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;

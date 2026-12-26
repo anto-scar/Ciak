@@ -17,7 +17,24 @@ public static class AppInfo
     public static string FfmpegExe => Path.Combine(EngineDir, "ffmpeg.exe");
     public static string FfprobeExe => Path.Combine(EngineDir, "ffprobe.exe");
     public static string DefaultModelsDir => Path.Combine(Root, "models");
-    public static string DefaultVideoDir => Path.Combine(Root, "video");
+    public static string DefaultVideoDir => VideoDirFor(Root, IsInstalled(AppContext.BaseDirectory));
+
+    /// <summary>Il programma di installazione lascia accanto all'exe il proprio disinstallatore.</summary>
+    public static bool IsInstalled(string exeDir) => File.Exists(Path.Combine(exeDir, "unins000.exe"));
+    /// <summary>Installata, l'app sta in una cartella nascosta (AppData): i video vanno dove l'utente li trova.</summary>
+    internal static string VideoDirFor(string root, bool installed) => installed
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), Name)
+        : Path.Combine(root, "video");
+
+    /// <summary>
+    /// Librerie Visual C++ per il motore, incluse dal setup per i PC che non le hanno. Stanno fuori da engine\ perché un aggiornamento
+    /// del motore la svuota. In fondo al PATH: se Windows ha già le sue, vincono quelle.
+    /// </summary>
+    public static void AddRuntimeToPath()
+    {
+        var dir = Path.Combine(Root, "runtime");
+        if (Directory.Exists(dir)) Environment.SetEnvironmentVariable("PATH", Environment.GetEnvironmentVariable("PATH") + ";" + dir);
+    }
 
     /// <summary>%LOCALAPPDATA%\Ciak: impostazioni, log e cartella di lavoro del motore.</summary>
     public static string DataDir { get; } =

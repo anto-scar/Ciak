@@ -89,9 +89,17 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 - Le cartelle in `%LOCALAPPDATA%` create dalle prove lanciate da Claude sono una copia privata dell'app Claude: aprendo `dist\Ciak.exe` da Esplora file si parte con impostazioni e cronologia vuote.
 - `MediaElement` non riproduce i WebM (il motore li crea in VP8): l'app riproduce una copia MP4 in `%LOCALAPPDATA%\Ciak\lavoro`, svuotata a ogni avvio.
 
+## Setup e GitHub
+
+- Repository pubblico: https://github.com/anto-scar/Ciak. I commit usano l'indirizzo noreply di GitHub (`git config` locale): non rimettere la Gmail.
+- `setup\Ciak.iss` (Inno Setup 6.7.3): installa per utente, senza amministratore, in `%LOCALAPPDATA%\Programs\Ciak`. Prima serve `dotnet publish`. Compilarlo da PowerShell: Git Bash altera l'opzione `/Q`. Circa 2 min 30 s, 124 MB.
+- `setup\runtime\` (fuori da git): librerie Visual C++ 14.44 per i PC che non le hanno, prese dai Build Tools di Visual Studio 2022. Installate in `runtime\`, che `AppInfo.AddRuntimeToPath` mette in fondo al PATH.
+- Installata (c'è `unins000.exe` accanto all'exe), l'app salva i video in `Video\Ciak`. Le impostazioni in `%LOCALAPPDATA%\Ciak` sono le stesse di `dist\Ciak.exe`.
+- Per una versione nuova cambiare il numero in `Directory.Build.props`, `setup\Ciak.iss` e `README.md`.
+
 ## Non provato davvero
 
 - Aggiornamento del motore da GitHub: solo test automatici con pacchetti finti (la versione non va cambiata senza l'utente).
 - Trascinamento dei file nella pagina Modelli: usa la stessa importazione di "Aggiungi file", provata con un file vero.
 - Qualità "Massima" (modello base non scaricato), modelli diversi da Wan 2.2 5B, rimedi del punto 7 sulla scheda (solo test automatici).
-- `Ciak.exe` su un PC senza .NET.
+- `Ciak.exe` e il setup su un altro PC, senza .NET né librerie Visual C++.

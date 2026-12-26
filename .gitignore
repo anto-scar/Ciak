@@ -7,3 +7,5 @@ obj/
 .vs/
 *.user
 TestResults/
+/setup/runtime/
+/setup/output/
