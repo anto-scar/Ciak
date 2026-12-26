@@ -35,7 +35,7 @@ public static class ModelInspector
         }
         catch (Exception e) when (e is InvalidDataException or EndOfStreamException or JsonException or OverflowException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            return new(FileKind.Rovinato, "L'intestazione non si legge: il file è incompleto o rovinato. Scaricalo di nuovo.");
+            return new(FileKind.Rovinato, "The header can't be read: the file is incomplete or damaged. Download it again.");
         }
     }
 
@@ -45,7 +45,7 @@ public static class ModelInspector
         bool isT5Arch = arch is null or "t5" or "t5encoder" or "umt5";
 
         if (h.Tensors.Count > 0 && h.Tensors.All(t => t.Name.Contains("lora", StringComparison.OrdinalIgnoreCase) || t.Name.EndsWith(".alpha") || t.Name.Contains(".diff")))
-            return new(FileKind.Lora, "È una LoRA, cioè un'aggiunta a un altro modello. Questa versione non le usa.");
+            return new(FileKind.Lora, "This is a LoRA, an add-on for another model. This version doesn't use them.");
 
         if (h.Find("patch_embedding.weight") is { } patch && h.Has("blocks.0.self_attn.q.weight"))
         {
@@ -55,11 +55,11 @@ public static class ModelInspector
             long ch = dim > 0 ? merged / dim : merged switch { 147456 => 48, 184320 => 36, 81920 => 16, 24576 => 16, 55296 => 36, _ => 0 };
             if (dim == 0) dim = ch > 0 ? merged / ch : 0;
             if (h.Has("vace_patch_embedding.weight")) return new(FileKind.WanVace, "Wan VACE.");
-            if (h.Tensors.Any(t => t.Name.Contains("casual_audio_encoder"))) return new(FileKind.WanS2V, "Wan S2V: richiede un audio e un'immagine di partenza, quindi qui non si può usare.");
+            if (h.Tensors.Any(t => t.Name.Contains("casual_audio_encoder"))) return new(FileKind.WanS2V, "Wan S2V: it needs an audio file and a starting image, so it can't be used here.");
             if (ch == 48 && dim == 3072) return new(FileKind.Wan5B, "Wan 2.2 5B.");
-            if (ch == 16) return new(FileKind.WanT2V, dim == 1536 ? "Wan 2.1 1.3B, da testo a video." : "Wan 2.1 o 2.2 A14B, da testo a video.");
-            if (ch == 36) return new(FileKind.WanI2V, "Wan I2V: richiede un'immagine di partenza, quindi qui non si può usare.");
-            return new(FileKind.NonRiconosciuto, $"Sembra della famiglia Wan, ma con {ch} canali in ingresso, che non conosco.");
+            if (ch == 16) return new(FileKind.WanT2V, dim == 1536 ? "Wan 2.1 1.3B, text to video." : "Wan 2.1 or 2.2 A14B, text to video.");
+            if (ch == 36) return new(FileKind.WanI2V, "Wan I2V: it needs a starting image, so it can't be used here.");
+            return new(FileKind.NonRiconosciuto, $"It looks like a Wan model, but with {ch} input channels, which the app doesn't recognise.");
         }
 
         if (h.Find("decoder.conv1.weight") is { } dec)
@@ -67,31 +67,31 @@ public static class ModelInspector
             long width = h.Find("decoder.conv1.bias")?.Elements ?? (h.IsGguf ? 0 : dec.Dims[0]);
             long merged = dec.Elements / 27;
             long ch = width > 0 ? merged / width : merged switch { 49152 => 48, 6144 => 16, _ => 0 };
-            if (dec.Elements % 27 == 0 && ch == 48) return new(FileKind.VaeWan22, "VAE Wan 2.2: va bene solo per il modello Wan 2.2 5B.");
-            if (dec.Elements % 27 == 0 && ch == 16) return new(FileKind.VaeWan21, "VAE Wan 2.1: va bene per tutti i Wan tranne il 2.2 5B.");
+            if (dec.Elements % 27 == 0 && ch == 48) return new(FileKind.VaeWan22, "Wan 2.2 VAE: only works with the Wan 2.2 5B model.");
+            if (dec.Elements % 27 == 0 && ch == 16) return new(FileKind.VaeWan21, "Wan 2.1 VAE: works with every Wan model except 2.2 5B.");
         }
 
         var embed = h.Find("shared.weight") ?? h.Find("token_embd.weight");
         if (isT5Arch && embed is not null && !h.Has("model.layers.0.self_attn.q_proj.weight"))
         {
             long vocab = embed.Dims.Max(), width = embed.Dims.Min();
-            if (width == 4096 && vocab == 256384) return new(FileKind.Umt5, "Codificatore di testo UMT5-XXL, quello giusto per tutti i Wan.");
-            if (width == 4096 && vocab == 32128) return new(FileKind.T5Xxl, "Codificatore T5-XXL normale: non va bene per i Wan, che vogliono UMT5-XXL.");
+            if (width == 4096 && vocab == 256384) return new(FileKind.Umt5, "UMT5-XXL text encoder, the right one for every Wan model.");
+            if (width == 4096 && vocab == 32128) return new(FileKind.T5Xxl, "Standard T5-XXL encoder: it doesn't work with Wan models, which need UMT5-XXL.");
         }
 
         bool llmTensors = (h.Has("token_embd.weight") && h.Tensors.Any(t => t.Name.StartsWith("blk.0.") && !t.Name.StartsWith("blk.0.enc"))) || h.Has("model.layers.0.self_attn.q_proj.weight")
             || h.Has("model.layers.0.input_layernorm.weight");
         if (llmTensors && arch is not ("t5" or "t5encoder" or "umt5" or "clip"))
-            return new(FileKind.ModelloDiTesto, $"È un modello di testo{(arch is null ? "" : $" ({h.Architecture})")}, come quelli di LM Studio: scrive testi, non genera video.");
+            return new(FileKind.ModelloDiTesto, $"This is a text model{(arch is null ? "" : $" ({h.Architecture})")}, like the ones in LM Studio: it writes text, it doesn't generate videos.");
 
-        return new(FileKind.NonRiconosciuto, arch is null ? "Non riconosco questo file. Potrebbe essere di una famiglia nuova." : $"Non riconosco questo file (architettura \"{h.Architecture}\"). Potrebbe essere di una famiglia nuova.");
+        return new(FileKind.NonRiconosciuto, arch is null ? "The app doesn't recognise this file. It may belong to a new family." : $"The app doesn't recognise this file (architecture \"{h.Architecture}\"). It may belong to a new family.");
     }
 
     public static ModelHeader ReadSafetensors(Stream s)
     {
         using var r = new BinaryReader(s, Encoding.UTF8, true);
         ulong n = r.ReadUInt64();
-        if (n < 2 || n > MaxHeader || (long)n > s.Length - 8) throw new InvalidDataException("intestazione safetensors non valida");
+        if (n < 2 || n > MaxHeader || (long)n > s.Length - 8) throw new InvalidDataException("invalid safetensors header");
         var buf = r.ReadBytes((int)n);
         if (buf.Length != (int)n) throw new EndOfStreamException();
         using var doc = JsonDocument.Parse(buf);
@@ -110,11 +110,11 @@ public static class ModelInspector
     public static ModelHeader ReadGguf(Stream s)
     {
         using var r = new BinaryReader(s, Encoding.UTF8, true);
-        if (r.ReadUInt32() != 0x46554747) throw new InvalidDataException("non è un GGUF");
+        if (r.ReadUInt32() != 0x46554747) throw new InvalidDataException("not a GGUF file");
         uint version = r.ReadUInt32();
-        if (version is < 2 or > 100) throw new InvalidDataException("versione GGUF non gestita");
+        if (version is < 2 or > 100) throw new InvalidDataException("unsupported GGUF version");
         ulong tensors = r.ReadUInt64(), kvs = r.ReadUInt64();
-        if (tensors > 1_000_000 || kvs > 1_000_000) throw new InvalidDataException("contatori GGUF non validi");
+        if (tensors > 1_000_000 || kvs > 1_000_000) throw new InvalidDataException("invalid GGUF counters");
         string? arch = null;
         for (ulong i = 0; i < kvs; i++)
         {
@@ -128,7 +128,7 @@ public static class ModelInspector
         {
             var name = ReadString(r);
             uint nd = r.ReadUInt32();
-            if (nd > 8) throw new InvalidDataException("dimensioni non valide");
+            if (nd > 8) throw new InvalidDataException("invalid dimensions");
             var dims = new long[nd];
             for (int d = 0; d < nd; d++) dims[d] = checked((long)r.ReadUInt64());
             r.ReadUInt32();
@@ -142,7 +142,7 @@ public static class ModelInspector
     private static string ReadString(BinaryReader r)
     {
         ulong n = r.ReadUInt64();
-        if (n > 16 * 1024 * 1024) throw new InvalidDataException("testo GGUF troppo lungo");
+        if (n > 16 * 1024 * 1024) throw new InvalidDataException("GGUF text too long");
         var b = r.ReadBytes((int)n);
         return b.Length == (int)n ? Encoding.UTF8.GetString(b) : throw new EndOfStreamException();
     }
@@ -165,7 +165,7 @@ public static class ModelInspector
             return;
         }
         int size = FixedSize(type);
-        if (size == 0) throw new InvalidDataException("tipo GGUF sconosciuto");
+        if (size == 0) throw new InvalidDataException("unknown GGUF type");
         Jump((ulong)size);
     }
 }

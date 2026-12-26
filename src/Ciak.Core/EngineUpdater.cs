@@ -15,7 +15,7 @@ public sealed class EngineUpdater(HttpClient? http = null, string? engineDir = n
 
     private string Previous => Path.Combine(_dir, "precedente");
     public bool CanRollback => File.Exists(Path.Combine(Previous, "sd-server.exe"));
-    public string Current => ReadTag(_dir) ?? (File.Exists(Path.Combine(_dir, "sd-server.exe")) ? VerifiedTag : "non installato");
+    public string Current => ReadTag(_dir) ?? (File.Exists(Path.Combine(_dir, "sd-server.exe")) ? VerifiedTag : "not installed");
     public string PreviousTag => ReadTag(Previous) ?? VerifiedTag;
 
     private static string? ReadTag(string dir) { var f = Path.Combine(dir, "versione.txt"); return File.Exists(f) ? File.ReadAllText(f).Trim() : null; }
@@ -25,10 +25,10 @@ public sealed class EngineUpdater(HttpClient? http = null, string? engineDir = n
         using var req = new HttpRequestMessage(HttpMethod.Get, Repo + "latest");
         req.Headers.UserAgent.ParseAdd(AppInfo.Name); // GitHub lo pretende; non contiene dati personali
         HttpResponseMessage res;
-        try { res = await _http.SendAsync(req, ct); } catch (HttpRequestException e) { throw new CiakException("Non riesco a raggiungere GitHub: " + e.Message, e); }
+        try { res = await _http.SendAsync(req, ct); } catch (HttpRequestException e) { throw new CiakException("Can't reach GitHub: " + e.Message, e); }
         using (res)
         {
-            if (!res.IsSuccessStatusCode) throw new CiakException($"GitHub ha risposto con l'errore {(int)res.StatusCode}. Riprova più tardi.");
+            if (!res.IsSuccessStatusCode) throw new CiakException($"GitHub responded with error {(int)res.StatusCode}. Try again later.");
             return ParseRelease(await res.Content.ReadAsStringAsync(ct));
         }
     }
@@ -37,7 +37,7 @@ public sealed class EngineUpdater(HttpClient? http = null, string? engineDir = n
     {
         var n = JsonNode.Parse(json)!;
         var a = n["assets"]!.AsArray().FirstOrDefault(x => ((string?)x!["name"])?.EndsWith("bin-win-vulkan-x64.zip") == true)
-            ?? throw new CiakException("L'ultima versione del motore non ha un pacchetto Vulkan per Windows.");
+            ?? throw new CiakException("The latest engine version has no Vulkan package for Windows.");
         var digest = (string?)a["digest"] ?? "";
         return new((string)n["tag_name"]!, (string)a["browser_download_url"]!, (long)a["size"]!, digest.StartsWith("sha256:") ? digest[7..] : "");
     }
@@ -51,15 +51,15 @@ public sealed class EngineUpdater(HttpClient? http = null, string? engineDir = n
         try
         {
             var zip = Path.Combine(temp, "motore.zip");
-            await new Downloader(_http).GetAsync(new() { Nome = $"motore {r.Tag}", Url = r.Url, Byte = r.Size, Sha256 = r.Sha256 }, zip, progress, ct);
+            await new Downloader(_http).GetAsync(new() { Nome = $"engine {r.Tag}", Url = r.Url, Byte = r.Size, Sha256 = r.Sha256 }, zip, progress, ct);
             var files = Path.Combine(temp, "file");
             await Task.Run(() => ZipFile.ExtractToDirectory(zip, files), ct);
-            var exe = Directory.GetFiles(files, "sd-server.exe", SearchOption.AllDirectories).FirstOrDefault() ?? throw new CiakException("Il pacchetto scaricato non contiene sd-server.exe.");
+            var exe = Directory.GetFiles(files, "sd-server.exe", SearchOption.AllDirectories).FirstOrDefault() ?? throw new CiakException("The downloaded package doesn't contain sd-server.exe.");
             var src = Path.GetDirectoryName(exe)!;
             foreach (var f in Directory.GetFiles(src).Where(f => Path.GetExtension(f) is ".bat" or ".sh")) File.Delete(f);
             await File.WriteAllTextAsync(Path.Combine(src, "versione.txt"), r.Tag, ct);
             var test = await ProcessRunner.RunAsync(exe, ["--list-devices"], src, ct, TimeSpan.FromSeconds(60));
-            if (test.ExitCode != 0 || GpuDevices.Parse(test.Output).Count == 0) throw new CiakException($"La versione {r.Tag} non funziona su questo PC. Ho lasciato quella attuale.");
+            if (test.ExitCode != 0 || GpuDevices.Parse(test.Output).Count == 0) throw new CiakException($"Version {r.Tag} doesn't work on this PC. The current one was kept.");
             Swap(src);
         }
         finally { await DeleteAsync(temp); }
@@ -78,7 +78,7 @@ public sealed class EngineUpdater(HttpClient? http = null, string? engineDir = n
 
     public void Rollback()
     {
-        if (!CanRollback) throw new CiakException("Non c'è una versione precedente del motore.");
+        if (!CanRollback) throw new CiakException("There is no previous engine version.");
         var temp = Path.Combine(_dir, "nuova");
         if (Directory.Exists(temp)) Directory.Delete(temp, true);
         Directory.Move(Previous, temp);

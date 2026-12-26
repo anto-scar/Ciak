@@ -10,16 +10,16 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="190" /><ColumnDefinition /></Grid.ColumnDefinitions>
       <DockPanel Margin="8,16,8,12">
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding EngineStatus}" Style="{StaticResource Soft}" FontSize="12" Margin="8,0" />
-        <ListBox SelectedIndex="{Binding Page}" Background="Transparent" BorderThickness="0" AutomationProperties.Name="Pagine">
+        <ListBox SelectedIndex="{Binding Page}" Background="Transparent" BorderThickness="0" AutomationProperties.Name="Pages">
           <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="Padding" Value="12,10" /><Setter Property="Margin" Value="0,2" /><Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}" /></Style></ListBox.ItemContainerStyle>
-          <ListBoxItem Content="Genera" /><ListBoxItem Content="Modelli" /><ListBoxItem Content="Impostazioni" /><ListBoxItem Content="Cronologia" />
+          <ListBoxItem Content="Generate" /><ListBoxItem Content="Models" /><ListBoxItem Content="Settings" /><ListBoxItem Content="History" />
         </ListBox>
       </DockPanel>
       <DockPanel Grid.Column="1" Margin="8,20,24,16">
         <Border DockPanel.Dock="Top" Style="{StaticResource Bad}" Visibility="{Binding EngineError, Converter={StaticResource ShowIf}}">
           <DockPanel>
-            <Button DockPanel.Dock="Right" Content="Riprova" Command="{Binding RetryEngine}" Margin="8,0,0,0" VerticalAlignment="Center" />
-            <Button DockPanel.Dock="Right" Content="Apri log" Command="{Binding OpenLog}" Margin="8,0,0,0" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Content="Try again" Command="{Binding RetryEngine}" Margin="8,0,0,0" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Content="Open log" Command="{Binding OpenLog}" Margin="8,0,0,0" VerticalAlignment="Center" />
             <TextBlock Text="{Binding EngineError}" TextWrapping="Wrap" VerticalAlignment="Center" />
           </DockPanel>
         </Border>
@@ -32,10 +32,10 @@
           <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12" />
           <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto"><TextBlock Text="{Binding Text}" TextWrapping="Wrap" /></ScrollViewer>
           <StackPanel Visibility="{Binding AsksSlot, Converter={StaticResource ShowIf}}" Margin="0,16,0,0">
-            <TextBlock Text="Modello" Margin="0,0,0,4" />
-            <ComboBox ItemsSource="{Binding Recipes}" SelectedItem="{Binding Recipe}" DisplayMemberPath="Name" AutomationProperties.Name="Modello" />
-            <TextBlock Text="Che parte è" Margin="0,12,0,4" />
-            <ComboBox ItemsSource="{Binding Slots}" SelectedItem="{Binding Slot}" DisplayMemberPath="Label" AutomationProperties.Name="Che parte è" />
+            <TextBlock Text="Model" Margin="0,0,0,4" />
+            <ComboBox ItemsSource="{Binding Recipes}" SelectedItem="{Binding Recipe}" DisplayMemberPath="Name" AutomationProperties.Name="Model" />
+            <TextBlock Text="Which part it is" Margin="0,12,0,4" />
+            <ComboBox ItemsSource="{Binding Slots}" SelectedItem="{Binding Slot}" DisplayMemberPath="Label" AutomationProperties.Name="Which part it is" />
           </StackPanel>
           <ItemsControl ItemsSource="{Binding Buttons}" Margin="0,20,0,0" HorizontalAlignment="Right" Focusable="False">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

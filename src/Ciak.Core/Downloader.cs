@@ -57,7 +57,7 @@ public sealed class Downloader(HttpClient? http = null)
             {
                 // Se qualcosa è arrivato, il conteggio dei tentativi riparte.
                 if (File.Exists(part) && new FileInfo(part).Length > before) attempt = 0;
-                if (attempt >= 5) throw new CiakException($"Il download di {item.Nome} si è interrotto: {e.Message} Riprova: riparte da dove era arrivato.", e);
+                if (attempt >= 5) throw new CiakException($"The download of {item.Nome} was interrupted: {e.Message} Try again: it resumes from where it stopped.", e);
                 await Task.Delay(RetryDelay, ct);
             }
         }
@@ -67,7 +67,7 @@ public sealed class Downloader(HttpClient? http = null)
             if (!hash.Equals(item.Sha256, StringComparison.OrdinalIgnoreCase))
             {
                 File.Delete(part);
-                throw new CiakException($"{item.Nome} è arrivato rovinato: l'impronta SHA-256 non corrisponde. L'ho eliminato, scaricalo di nuovo.");
+                throw new CiakException($"{item.Nome} arrived damaged: its SHA-256 fingerprint doesn't match. It has been deleted, download it again.");
             }
         }
         File.Move(part, target, true);
@@ -85,7 +85,7 @@ public sealed class Downloader(HttpClient? http = null)
         if (have > 0) req.Headers.Range = new RangeHeaderValue(have, null);
         using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, stall.Token);
         if (res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new CiakException($"{item.Nome} non è più disponibile all'indirizzo previsto (errore {(int)res.StatusCode}).");
+            throw new CiakException($"{item.Nome} is no longer available at the expected address (error {(int)res.StatusCode}).");
         res.EnsureSuccessStatusCode();
         // Se il server ignora la ripresa rimanda tutto da capo.
         bool resume = have > 0 && res.StatusCode == HttpStatusCode.PartialContent;
@@ -104,7 +104,7 @@ public sealed class Downloader(HttpClient? http = null)
             if (Environment.TickCount64 - last > 150) { last = Environment.TickCount64; progress?.Report(new(item.Nome, DownloadPhase.Scarico, have, total)); }
         }
         await dst.FlushAsync(ct);
-        if (total > 0 && have < total) throw new IOException("la connessione si è chiusa prima della fine.");
+        if (total > 0 && have < total) throw new IOException("the connection closed before the end.");
         progress?.Report(new(item.Nome, DownloadPhase.Scarico, have, total));
     }
 

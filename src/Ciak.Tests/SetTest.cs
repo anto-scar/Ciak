@@ -25,10 +25,10 @@ public class SetTest
     [Fact]
     public void Dice_che_cosa_manca()
     {
-        Assert.Equal("manca il VAE", Set("wan22-ti2v-5b", null, Fast, T5).Status);
-        Assert.Equal("manca il VAE", Set("wan22-ti2v-5b", null, Fast, T5, Vae21).Status);
-        Assert.Equal("manca il modello di diffusione, il codificatore di testo (UMT5-XXL) e il VAE", Set("wan22-ti2v-5b").Status);
-        Assert.Equal("pronto", Set("wan22-ti2v-5b", null, Fast, T5, Vae22).Status);
+        Assert.Equal("missing the VAE", Set("wan22-ti2v-5b", null, Fast, T5).Status);
+        Assert.Equal("missing the VAE", Set("wan22-ti2v-5b", null, Fast, T5, Vae21).Status);
+        Assert.Equal("missing the diffusion model, the text encoder (UMT5-XXL) and the VAE", Set("wan22-ti2v-5b").Status);
+        Assert.Equal("ready", Set("wan22-ti2v-5b", null, Fast, T5, Vae22).Status);
     }
 
     [Fact]
@@ -79,12 +79,12 @@ public class SetTest
     public void Spiega_perche_un_file_non_va()
     {
         var llm = F("qwen3.gguf", FileKind.ModelloDiTesto, "text_encoders");
-        var i2v = F("i2v.gguf", FileKind.WanI2V, "diffusion_models") with { Detail = "Wan I2V: richiede un'immagine" };
+        var i2v = F("i2v.gguf", FileKind.WanI2V, "diffusion_models") with { Detail = "Wan I2V: it needs a starting image" };
         var all = new[] { Fast, T5, Vae22, llm, i2v, Vae21 };
         var sets = ModelLibrary.BuildSets(Ricette(), all, new());
         string? P(ModelFile f) => ModelLibrary.Problem(f, sets, Ricette(), new());
         Assert.Null(P(Fast)); Assert.Null(P(Vae22));
-        Assert.Contains("può servire solo", P(llm)!, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("immagine", P(i2v)!); Assert.NotNull(P(Vae21));
+        Assert.Contains("can only be used", P(llm)!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("image", P(i2v)!); Assert.NotNull(P(Vae21));
     }
 }

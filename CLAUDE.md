@@ -77,7 +77,9 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 - Gli spezzoni lunghi hanno durata simile tra loro (6 s = 73 + 73 fotogrammi), per non lasciarne uno finale troppo corto. Il seme aumenta di 1 a ogni spezzone.
 - `tasklist` può mostrare `sd-server.exe` ancora per un attimo dopo la chiusura: Windows sta liberando la VRAM.
 - **WPF su questo PC**: le finestre disegnate dalla scheda restano bianche, anche una app minima con un pulsante (tier 2, causa non accertata). Per questo `App` impone il rendering software.
-- La lingua (`it-IT`) va impostata nel costruttore di `App`: dentro `OnStartup`, che è `async`, si perde.
+- **Interfaccia in inglese** dal 26/12/2026, su richiesta dell'utente (il prompt diceva italiano): testi, errori, log dell'app e selftest. Commenti e note restano in italiano. `LinguaTest` fallisce se nei testi torna una frase italiana.
+- I nomi degli enum salvati su disco (`Bozza`, `Orizzontale`, `Risparmio`...) e i file interni (`cronologia.json`, `lavoro`, `motore-*.log`) restano in italiano per non perdere impostazioni e cronologia. Il nome mostrato della qualità è `Quality.Label()`.
+- La cultura (`en-GB`) va impostata nel costruttore di `App`: dentro `OnStartup`, che è `async`, si perde.
 - La somma di "GPU Process Memory" supera l'uso reale della scheda (superfici condivise contate più volte): `GpuUsage.OthersThan` la limita al totale.
 - I comandi WPF non si riabilitano da soli dopo un lavoro in background: serve `CommandManager.InvalidateRequerySuggested()`.
 - `progress.pass` vale 0 finché il campionamento non è iniziato: `StageTracker` lo usa per riconoscere il passo 1 (coperto subito da `loading`) e per distinguere i riquadri che leggono il fotogramma di partenza da quelli del video.

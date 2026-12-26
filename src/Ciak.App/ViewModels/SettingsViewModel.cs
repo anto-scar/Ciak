@@ -36,17 +36,17 @@ public sealed class SettingsViewModel : Observable
     public void Refresh() => RaiseAll();
     private void Changed() { S.Normalize(); _m.Save(); RaiseAll(); _m.Generate.Refresh(); }
 
-    public IReadOnlyList<Choice<Quality>> Qualities => [.. Enum.GetValues<Quality>().Select(q => new Choice<Quality>(q, q.ToString(), QualityDetail(q)))];
+    public IReadOnlyList<Choice<Quality>> Qualities => [.. Enum.GetValues<Quality>().Select(q => new Choice<Quality>(q, q.Label(), QualityDetail(q)))];
     private string QualityDetail(Quality q)
     {
         if (Recipe is not { } r) return "";
         var (w, h) = Profiles.Resolution(r, q, S.Aspect);
         bool missing = _m.Generate.SelectedSet?.NeedsBaseDownload(q) == true;
-        return $"{w}×{h}" + (q == Quality.Massima ? missing ? ", da scaricare" : r.IsDistilled ? "" : ", più passi" : "");
+        return $"{w}×{h}" + (q == Quality.Massima ? missing ? ", to download" : r.IsDistilled ? "" : ", more steps" : "");
     }
     public Quality Quality { get => S.Quality; set { if (S.Quality != value) { S.Quality = value; Changed(); } } }
     public string QualityNote => S.Quality == Quality.Massima && _m.Generate.SelectedSet?.NeedsBaseDownload(Quality.Massima) == true
-        ? "Per \"Massima\" serve il modello Wan 2.2 5B base (5,4 GB): puoi scaricarlo dalla pagina Modelli. Fa 60 calcoli al posto di 3, quindi richiede molto più tempo."
+        ? "\"Maximum\" needs the Wan 2.2 5B base model (5.4 GB): you can download it from the Models page. It does 60 calculations instead of 3, so it takes much longer."
         : "";
 
     public int MaxSeconds => Recipe is { } r ? Frames.MaxSeconds(r) : 30;
@@ -57,26 +57,26 @@ public sealed class SettingsViewModel : Observable
         {
             if (Recipe is not { } r) return "";
             var p = Frames.Plan(r, S.DurationSeconds, S.Fps);
-            var t = $"{p.TotalFrames} fotogrammi a {p.Fps} fps.";
-            if (p.IsChained) t += $" Il video sarà composto da {p.Segments.Count} parti unite tra loro: dopo alcune parti colori e soggetto possono cambiare.";
-            else if (!r.CanChain) t += " Questo modello non permette di unire più parti, quindi si ferma a 5 secondi.";
+            var t = $"{p.TotalFrames} frames at {p.Fps} fps.";
+            if (p.IsChained) t += $" The video will be made of {p.Segments.Count} parts joined together: after a few parts, colours and subject may change.";
+            else if (!r.CanChain) t += " This model can't join several parts, so it stops at 5 seconds.";
             return t;
         }
     }
 
-    public IReadOnlyList<Choice<Aspect>> Aspects { get; } = [new(Aspect.Orizzontale, "16:9 orizzontale"), new(Aspect.Verticale, "9:16 verticale"), new(Aspect.Quadrato, "1:1 quadrato")];
+    public IReadOnlyList<Choice<Aspect>> Aspects { get; } = [new(Aspect.Orizzontale, "16:9 landscape"), new(Aspect.Verticale, "9:16 portrait"), new(Aspect.Quadrato, "1:1 square")];
     public Aspect Aspect { get => S.Aspect; set { if (S.Aspect != value) { S.Aspect = value; Changed(); } } }
 
-    public IReadOnlyList<Choice<int>> FpsChoices => [new(0, Recipe is { } r ? $"Nativo del modello ({r.NativeFps})" : "Nativo del modello"), new(16, "16"), new(24, "24")];
+    public IReadOnlyList<Choice<int>> FpsChoices => [new(0, Recipe is { } r ? $"Model's native rate ({r.NativeFps})" : "Model's native rate"), new(16, "16"), new(24, "24")];
     public int Fps { get => S.Fps; set { if (S.Fps != value) { S.Fps = value; Changed(); } } }
-    public string FpsNote => Recipe?.Constraints.FixedFps is { } f ? $"Questo modello lavora sempre a {f} fps." : "";
+    public string FpsNote => Recipe?.Constraints.FixedFps is { } f ? $"This model always works at {f} fps." : "";
 
     public bool FixedSeed { get => S.FixedSeed; set { if (S.FixedSeed != value) { S.FixedSeed = value; Changed(); } } }
     public string Seed { get => S.Seed.ToString(CultureInfo.InvariantCulture); set { if (long.TryParse(value, out var v) && v is >= 0 and <= int.MaxValue) { S.Seed = v; Changed(); } else Raise(); } }
 
     public string NegativePrompt { get => S.NegativePrompt; set { if (S.NegativePrompt != value) { S.NegativePrompt = value; Changed(); } } }
     public bool NegativeWorks => _m.Generate.SelectedSet is not { } s || VideoRequest.From(S, s, "").Profile.NegativePromptWorks;
-    public string NegativeNote => NegativeWorks ? "Per esempio: blurry, text, watermark." : "Con il modello veloce questo campo non ha effetto, perché lavora con CFG 1. Funziona con la qualità \"Massima\".";
+    public string NegativeNote => NegativeWorks ? "For example: blurry, text, watermark." : "This field has no effect with the fast model, because it works at CFG 1. It works with \"Maximum\" quality.";
 
     public string VideoDir => S.VideoDir;
     public IReadOnlyList<Choice<string>> Formats { get; } = [new("mp4", "MP4 (H.264)"), new("webm", "WebM")];
@@ -96,11 +96,11 @@ public sealed class SettingsViewModel : Observable
             if (!_m.Generate.IsWorking) _ = _m.ReloadAsync(false);
         }
     }
-    public IReadOnlyList<Choice<MemoryMode>> MemoryModes { get; } = [new(MemoryMode.Automatica, "Automatica"), new(MemoryMode.Risparmio, "Risparmio: più lenta, lascia libero circa 1 GB di VRAM")];
+    public IReadOnlyList<Choice<MemoryMode>> MemoryModes { get; } = [new(MemoryMode.Automatica, "Automatic"), new(MemoryMode.Risparmio, "Saver: slower, leaves about 1 GB of VRAM free")];
     public MemoryMode Memory { get => S.Memory; set { if (S.Memory != value) { S.Memory = value; Changed(); } } }
 
     // ---- avanzate: vuoto = valore del profilo ----
-    private const string FromProfile = "Dal profilo";
+    private const string FromProfile = "From profile";
     public IReadOnlyList<string> Samplers => [FromProfile, .. _m.Options.Samplers];
     public IReadOnlyList<string> Schedulers => [FromProfile, .. _m.Options.Schedulers];
     public string Sampler { get => string.IsNullOrEmpty(S.Advanced.Sampler) ? FromProfile : S.Advanced.Sampler; set { if (value is null || value == Sampler) return; S.Advanced.Sampler = value == FromProfile ? null : value; Changed(); } }
@@ -108,7 +108,7 @@ public sealed class SettingsViewModel : Observable
     public string Steps { get => S.Advanced.Steps?.ToString() ?? ""; set { if (value.Trim() == "") S.Advanced.Steps = null; else if (int.TryParse(value, out var v) && v is >= 1 and <= 200) S.Advanced.Steps = v; Changed(); } }
     public string Cfg { get => Show(S.Advanced.Cfg); set { if (Read(value, 0, 50, out var v)) S.Advanced.Cfg = v; Changed(); } }
     public string FlowShift { get => Show(S.Advanced.FlowShift); set { if (Read(value, 0, 100, out var v)) S.Advanced.FlowShift = v; Changed(); } }
-    public string AdvancedNote => S.Advanced.IsEmpty ? "I campi vuoti usano i valori giusti per il modello e la qualità scelti." : "Hai cambiato alcuni valori. Con il modello veloce valori diversi da quelli del profilo rovinano il video senza dare errori.";
+    public string AdvancedNote => S.Advanced.IsEmpty ? "Empty fields use the right values for the chosen model and quality." : "You have changed some values. With the fast model, values other than the profile's ruin the video without giving any error.";
     private static string Show(double? d) => d?.ToString("0.###", CultureInfo.CurrentCulture) ?? "";
     private static bool Read(string t, double min, double max, out double? v)
     {
@@ -125,22 +125,22 @@ public sealed class SettingsViewModel : Observable
     private string _updateText = "";
     public string UpdateText { get => _updateText; private set => Set(ref _updateText, value); }
     public string EngineVersion => _m.Updater.Current;
-    public string RollbackText => _m.Updater.CanRollback ? $"Torna a {_m.Updater.PreviousTag}" : "Nessuna versione precedente";
+    public string RollbackText => _m.Updater.CanRollback ? $"Go back to {_m.Updater.PreviousTag}" : "No previous version";
 
     private async Task UpdateAsync()
     {
         IsUpdating = true;
         try
         {
-            UpdateText = "Cerco una versione nuova...";
+            UpdateText = "Looking for a new version...";
             var r = await _m.Updater.LatestAsync();
-            if (r.Tag == _m.Updater.Current) { UpdateText = "Hai già la versione più recente."; return; }
-            if (await _m.AskAsync("Aggiornare il motore?", $"Versione attuale: {_m.Updater.Current}\nVersione nuova: {r.Tag} ({Labels.Gb(r.Size)})\n\nSu alcune schede AMD certe versioni sono risultate molto più lente. Quella attuale viene conservata, così puoi tornare indietro.", "Aggiorna", "Annulla") != 0) { UpdateText = ""; return; }
+            if (r.Tag == _m.Updater.Current) { UpdateText = "You already have the latest version."; return; }
+            if (await _m.AskAsync("Update the engine?", $"Current version: {_m.Updater.Current}\nNew version: {r.Tag} ({Labels.Gb(r.Size)})\n\nOn some AMD cards, certain versions have turned out to be much slower. The current one is kept, so you can go back.", "Update", "Cancel") != 0) { UpdateText = ""; return; }
             await _m.Server.StopAsync();
-            await _m.Updater.InstallAsync(r, new Progress<DownloadProgress>(p => UpdateText = $"Scarico {Labels.Gb(p.Done)} di {Labels.Gb(p.Total)}"));
+            await _m.Updater.InstallAsync(r, new Progress<DownloadProgress>(p => UpdateText = $"Downloading {Labels.Gb(p.Done)} of {Labels.Gb(p.Total)}"));
             await AfterChangeAsync();
         }
-        catch (Exception e) when (e is CiakException or IOException or UnauthorizedAccessException or System.Net.Http.HttpRequestException) { UpdateText = ""; await _m.TellAsync("Aggiornamento non riuscito", e.Message); if (!_m.Server.IsRunning) await _m.ReloadAsync(false); }
+        catch (Exception e) when (e is CiakException or IOException or UnauthorizedAccessException or System.Net.Http.HttpRequestException) { UpdateText = ""; await _m.TellAsync("Update failed", e.Message); if (!_m.Server.IsRunning) await _m.ReloadAsync(false); }
         finally { IsUpdating = false; RaiseAll(); }
     }
 
@@ -149,12 +149,12 @@ public sealed class SettingsViewModel : Observable
         IsUpdating = true;
         try
         {
-            if (await _m.AskAsync("Tornare alla versione precedente?", $"Il motore passa da {_m.Updater.Current} a {_m.Updater.PreviousTag}. Potrai rimettere quella attuale nello stesso modo.", "Torna indietro", "Annulla") != 0) return;
+            if (await _m.AskAsync("Go back to the previous version?", $"The engine changes from {_m.Updater.Current} to {_m.Updater.PreviousTag}. You can restore the current one in the same way.", "Go back", "Cancel") != 0) return;
             await _m.Server.StopAsync();
             await Task.Run(_m.Updater.Rollback);
             await AfterChangeAsync();
         }
-        catch (Exception e) when (e is CiakException or IOException or UnauthorizedAccessException) { await _m.TellAsync("Non sono riuscito a tornare indietro", e.Message); if (!_m.Server.IsRunning) await _m.ReloadAsync(false); }
+        catch (Exception e) when (e is CiakException or IOException or UnauthorizedAccessException) { await _m.TellAsync("Couldn't go back", e.Message); if (!_m.Server.IsRunning) await _m.ReloadAsync(false); }
         finally { IsUpdating = false; RaiseAll(); }
     }
 
@@ -165,13 +165,13 @@ public sealed class SettingsViewModel : Observable
         S.Timings.Clear();
         _m.Generator.ForgetDevice();
         var fresh = await _m.ReloadAsync(true);
-        UpdateText = $"Motore {_m.Updater.Current} pronto.";
-        await _m.TellAsync("Motore cambiato", fresh.Count == 0 ? $"Ora usi {_m.Updater.Current}. Nessun modello video nuovo." : $"Ora usi {_m.Updater.Current}. Modelli video che prima non c'erano:\n\n" + string.Join("\n", fresh.Select(r => $"• {r.Name}")) + "\n\nLi trovi nella pagina Modelli.");
+        UpdateText = $"Engine {_m.Updater.Current} ready.";
+        await _m.TellAsync("Engine changed", fresh.Count == 0 ? $"You are now using {_m.Updater.Current}. No new video models." : $"You are now using {_m.Updater.Current}. Video models that weren't there before:\n\n" + string.Join("\n", fresh.Select(r => $"• {r.Name}")) + "\n\nYou'll find them on the Models page.");
     }
 
     private static string? PickFolder(string start)
     {
-        var d = new OpenFolderDialog { Title = "Scegli la cartella" };
+        var d = new OpenFolderDialog { Title = "Choose the folder" };
         if (Directory.Exists(start)) d.InitialDirectory = start;
         return d.ShowDialog() == true ? d.FolderName : null;
     }

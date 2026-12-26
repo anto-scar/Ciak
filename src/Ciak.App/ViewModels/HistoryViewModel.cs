@@ -9,8 +9,8 @@ public sealed class HistoryItem(HistoryEntry e)
     public HistoryEntry Entry { get; } = e;
     public string Prompt => Entry.Prompt;
     public string? Thumbnail => File.Exists(Entry.Thumbnail) ? Entry.Thumbnail : null;
-    public string Details => $"{Entry.Quality} · {Entry.Seconds} s · {Labels.AspectName(Entry.Aspect)} · {Entry.Fps:0.##} fps · {Entry.Width}×{Entry.Height} · {Entry.Format.ToUpperInvariant()}";
-    public string More => $"{Entry.When:d MMMM yyyy, HH:mm} · {Entry.ModelName} · seme {Entry.Seed} · fatto in {Labels.Time(TimeSpan.FromSeconds(Entry.ElapsedSeconds))}" + (File.Exists(Entry.File) ? "" : " · il file non c'è più");
+    public string Details => $"{Entry.Quality.Label()} · {Entry.Seconds} s · {Labels.AspectName(Entry.Aspect)} · {Entry.Fps:0.##} fps · {Entry.Width}×{Entry.Height} · {Entry.Format.ToUpperInvariant()}";
+    public string More => $"{Entry.When:d MMMM yyyy, HH:mm} · {Entry.ModelName} · seed {Entry.Seed} · made in {Labels.Time(TimeSpan.FromSeconds(Entry.ElapsedSeconds))}" + (File.Exists(Entry.File) ? "" : " · the file is no longer there");
 }
 
 public sealed class HistoryViewModel : Observable

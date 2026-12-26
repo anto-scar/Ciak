@@ -28,12 +28,12 @@ public static partial class ModelImporter
         Directory.CreateDirectory(dir);
         var target = Path.Combine(dir, Path.GetFileName(source));
         if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)) return target;
-        if (File.Exists(target)) throw new CiakException($"In {category} c'è già un file che si chiama {Path.GetFileName(source)}. Rimuovilo prima di aggiungere quello nuovo.");
+        if (File.Exists(target)) throw new CiakException($"{category} already contains a file named {Path.GetFileName(source)}. Remove it before adding the new one.");
 
         if (method == ImportMethod.HardLink)
         {
             if (!CreateHardLink(target, Path.GetFullPath(source), 0))
-                throw new CiakException($"Windows non ha creato il collegamento al file: {new Win32Exception(Marshal.GetLastPInvokeError()).Message}");
+                throw new CiakException($"Windows couldn't create the link to the file: {new Win32Exception(Marshal.GetLastPInvokeError()).Message}");
             progress?.Report(1);
             return target;
         }
@@ -54,7 +54,7 @@ public static partial class ModelImporter
                     done += n;
                     progress?.Report(size == 0 ? 1 : (double)done / size);
                 }
-                if (done != size) throw new CiakException("La copia non è completa: il file di origine è cambiato durante la lettura.");
+                if (done != size) throw new CiakException("The copy is incomplete: the source file changed while it was being read.");
             }
             File.Move(part, target);
         }
@@ -69,7 +69,7 @@ public static partial class ModelImporter
         const long margin = 1L << 30;
         long free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dir))!).AvailableFreeSpace;
         if (free < bytes + margin)
-            throw new CiakException($"Spazio insufficiente: servono {(bytes + margin) / 1e9:N1} GB, ma sul disco ce ne sono {free / 1e9:N1} liberi.");
+            throw new CiakException($"Not enough space: {(bytes + margin) / 1e9:N1} GB are needed, but only {free / 1e9:N1} GB are free on the disk.");
     }
 }
 

@@ -40,7 +40,7 @@ public static class AppInfo
     internal static T ReadEmbedded<T>(string file)
     {
         using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream($"Ciak.Core.Data.{file}")
-            ?? throw new InvalidOperationException($"Dato interno mancante: {file}");
+            ?? throw new InvalidOperationException($"Missing internal data: {file}");
         return JsonSerializer.Deserialize<T>(s, Json.Options)!;
     }
 }

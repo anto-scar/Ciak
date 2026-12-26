@@ -31,18 +31,18 @@ public class MotoreTest
     }
 
     [Theory]
-    [InlineData("vk::Queue::submit: ErrorDeviceLost", false, Symptom.DriverRiavviato)]
-    [InlineData("vk::Device::allocateMemory: ErrorOutOfDeviceMemory", false, Symptom.Memoria)]
-    [InlineData("wan_vae graph allocation failed", false, Symptom.Memoria)]
-    [InlineData("nulla di utile", true, Symptom.Memoria)]
-    [InlineData("unknown sampler", false, Symptom.Altro)]
+    [InlineData("vk::Queue::submit: ErrorDeviceLost", false, Symptom.DriverRestarted)]
+    [InlineData("vk::Device::allocateMemory: ErrorOutOfDeviceMemory", false, Symptom.Memory)]
+    [InlineData("wan_vae graph allocation failed", false, Symptom.Memory)]
+    [InlineData("nulla di utile", true, Symptom.Memory)]
+    [InlineData("unknown sampler", false, Symptom.Other)]
     public void Sintomi(string log, bool morto, Symptom s) => Assert.Equal(s, Recovery.Classify(log, morto));
 
     [Fact]
     public void Passaggio_dal_log()
     {
-        Assert.Equal(WorkStage.Testo, Recovery.StageOf("", null));
-        Assert.Equal(WorkStage.Modello, Recovery.StageOf("[I] encode_prompt completed in 3.76 s", null));
+        Assert.Equal(WorkStage.Text, Recovery.StageOf("", null));
+        Assert.Equal(WorkStage.Model, Recovery.StageOf("[I] encode_prompt completed in 3.76 s", null));
         Assert.Equal(WorkStage.Vae, Recovery.StageOf("encode_prompt completed in 3 s\nsample completed in 7.18 s", "sampling"));
         Assert.Equal(WorkStage.Vae, Recovery.StageOf("", "tiling"));
     }
@@ -57,13 +57,13 @@ public class MotoreTest
     [Fact]
     public void Un_tentativo_per_rimedio_e_nell_ordine_della_tabella()
     {
-        Assert.Equal([new() { TextOnCpu = true }], Tutti(Symptom.Memoria, WorkStage.Testo, out var u)); Assert.False(u.SuggestLowerResolution);
-        Assert.Equal([new() { LowVram = true }], Tutti(Symptom.Memoria, WorkStage.Modello, out u)); Assert.True(u.SuggestLowerResolution);
-        Assert.Empty(Tutti(Symptom.Memoria, WorkStage.Modello, out _, MemoryMode.Risparmio));
-        Assert.Equal([new() { SmallTiles = true }, new() { SmallTiles = true, VaeOnCpu = true }], Tutti(Symptom.Memoria, WorkStage.Vae, out _));
-        Assert.Equal([new() { Segmented = true }], Tutti(Symptom.DriverRiavviato, WorkStage.Modello, out u)); Assert.True(u.SuggestLowerResolution);
-        Assert.Equal([new() { Scale = 0.0078125 }, new() { Scale = 0.00390625 }], Tutti(Symptom.ImmagineVuota, WorkStage.Vae, out _));
-        Assert.Empty(Tutti(Symptom.Altro, WorkStage.Modello, out _));
+        Assert.Equal([new() { TextOnCpu = true }], Tutti(Symptom.Memory, WorkStage.Text, out var u)); Assert.False(u.SuggestLowerResolution);
+        Assert.Equal([new() { LowVram = true }], Tutti(Symptom.Memory, WorkStage.Model, out u)); Assert.True(u.SuggestLowerResolution);
+        Assert.Empty(Tutti(Symptom.Memory, WorkStage.Model, out _, MemoryMode.Risparmio));
+        Assert.Equal([new() { SmallTiles = true }, new() { SmallTiles = true, VaeOnCpu = true }], Tutti(Symptom.Memory, WorkStage.Vae, out _));
+        Assert.Equal([new() { Segmented = true }], Tutti(Symptom.DriverRestarted, WorkStage.Model, out u)); Assert.True(u.SuggestLowerResolution);
+        Assert.Equal([new() { Scale = 0.0078125 }, new() { Scale = 0.00390625 }], Tutti(Symptom.BlankPicture, WorkStage.Vae, out _));
+        Assert.Empty(Tutti(Symptom.Other, WorkStage.Model, out _));
     }
 
     [Fact]

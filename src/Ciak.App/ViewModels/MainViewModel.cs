@@ -34,7 +34,7 @@ public sealed class MainViewModel : Observable, IAsyncDisposable
     public object PageContent => Page switch { 1 => Models, 2 => SettingsPage, 3 => History, _ => Generate };
     public string AppName => AppInfo.Name;
 
-    private string _engineStatus = "Avvio il motore...";
+    private string _engineStatus = "Starting the engine...";
     public string EngineStatus { get => _engineStatus; private set => Set(ref _engineStatus, value); }
     private string? _engineError;
     public string? EngineError { get => _engineError; private set => Set(ref _engineError, value); }
@@ -74,13 +74,13 @@ public sealed class MainViewModel : Observable, IAsyncDisposable
         try
         {
             EngineError = null;
-            EngineStatus = "Avvio il motore...";
+            EngineStatus = "Starting the engine...";
             if (Devices.Count == 0) Devices = await Task.Run(() => GpuDevices.ListAsync());
             var gpu = GpuDevices.Choose(Devices, Settings.GpuName);
             // Durante un lavoro il motore è già acceso: non va riavviato, solo interrogato.
             var client = Generate.IsWorking && Server.IsRunning ? EngineClient.For(Server) : await Task.Run(() => Generator.ConnectAsync());
             var errors = refresh ? await client.RefreshAsync() : [];
-            if (!await client.SupportsMp4Async()) throw new CiakException("Il motore non riesce a usare FFmpeg per creare gli MP4. Controlla che ffmpeg.exe sia nella cartella engine.");
+            if (!await client.SupportsMp4Async()) throw new CiakException("The engine can't use FFmpeg to create MP4 files. Check that ffmpeg.exe is in the engine folder.");
             Recipes = await client.RecipesAsync();
             Options = await client.OptionsAsync();
             Files = await Task.Run(() => ModelLibrary.Scan(Settings));
@@ -89,15 +89,15 @@ public sealed class MainViewModel : Observable, IAsyncDisposable
             var fresh = Settings.KnownRecipes.Count == 0 ? [] : video.Where(r => !Settings.KnownRecipes.Contains(r.Id)).ToList();
             if (Settings.KnownRecipes.Count == 0 || fresh.Count > 0) { foreach (var r in video) Settings.KnownRecipes.Add(r.Id); Save(); }
 
-            EngineStatus = $"Motore pronto · {gpu?.Name}";
+            EngineStatus = $"Engine ready · {gpu?.Name}";
             Rebuild();
-            if (errors.Count > 0) await TellAsync("Ricette con errori", string.Join("\n", errors.Select(e => $"{Path.GetFileName(e.File)}: {e.Message}")));
+            if (errors.Count > 0) await TellAsync("Recipes with errors", string.Join("\n", errors.Select(e => $"{Path.GetFileName(e.File)}: {e.Message}")));
             return fresh;
         }
         catch (Exception e) when (e is CiakException or HttpRequestException or IOException or TaskCanceledException or System.ComponentModel.Win32Exception)
         {
-            EngineStatus = "Motore non disponibile";
-            EngineError = e is CiakException ? e.Message : "Il motore non risponde: " + e.Message;
+            EngineStatus = "Engine not available";
+            EngineError = e is CiakException ? e.Message : "The engine is not responding: " + e.Message;
             Rebuild();
             return [];
         }

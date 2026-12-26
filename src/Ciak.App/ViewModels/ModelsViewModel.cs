@@ -9,7 +9,7 @@ public sealed record SetRow(ModelSet Set, bool IsNew)
 {
     public string Title => Set.Title;
     public string Description => Set.Recipe.Description;
-    public string Status => Set.IsReady ? "Pronto" : char.ToUpper(Set.Status[0]) + Set.Status[1..];
+    public string Status => Set.IsReady ? "Ready" : char.ToUpper(Set.Status[0]) + Set.Status[1..];
     public bool IsReady => Set.IsReady;
     public string? Url => Set.Recipe.ModelUrl;
     public string Id => Set.Recipe.Id;
@@ -39,10 +39,10 @@ public sealed class ModelsViewModel : Observable
         _m = m;
         AddFiles = new(async () =>
         {
-            var d = new OpenFileDialog { Title = "Scegli i file dei modelli", Multiselect = true, Filter = "Modelli (*.gguf, *.safetensors)|*.gguf;*.safetensors" };
+            var d = new OpenFileDialog { Title = "Choose the model files", Multiselect = true, Filter = "Models (*.gguf, *.safetensors)|*.gguf;*.safetensors" };
             if (d.ShowDialog() == true) await ImportAsync(d.FileNames);
         }, () => !IsBusy);
-        Refresh_ = new(async () => { IsBusy = true; try { BusyText = "Rileggo file e modelli..."; await _m.RescanAsync(); } finally { IsBusy = false; } }, () => !IsBusy);
+        Refresh_ = new(async () => { IsBusy = true; try { BusyText = "Reading files and models again..."; await _m.RescanAsync(); } finally { IsBusy = false; } }, () => !IsBusy);
         DownloadSet = new(async () => await DownloadAsync(DownloadCatalog.Recommended), () => !IsBusy);
         DownloadBase = new(async () => await DownloadAsync([.. DownloadCatalog.Recommended, DownloadCatalog.MaxQuality]), () => !IsBusy);
         CancelBusy = new(() => _cts?.Cancel(), () => _cts is { IsCancellationRequested: false });
@@ -72,7 +72,7 @@ public sealed class ModelsViewModel : Observable
     public IReadOnlyList<FileRow> Files { get; private set; } = [];
     public bool HasFiles => Files.Count > 0;
     public bool HasHidden => Hidden.Count > 0;
-    public string OthersTitle => $"Altri modelli supportati ({Others.Count})";
+    public string OthersTitle => $"Other supported models ({Others.Count})";
     public bool NeedsRecommended { get; private set; }
     public bool NeedsBase { get; private set; }
     public string RecommendedText { get; private set; } = "";
@@ -92,7 +92,7 @@ public sealed class ModelsViewModel : Observable
         var missing = Downloader.Missing(DownloadCatalog.Recommended, Dir);
         NeedsRecommended = set is null ? missing.Count > 0 : !set.IsReady || (set.FastFile is null && set.BaseFile is null);
         NeedsBase = !NeedsRecommended && set?.BaseFile is null && Downloader.Missing([DownloadCatalog.MaxQuality], Dir).Count > 0;
-        RecommendedText = $"FastWan 2.2 5B con il suo codificatore di testo e il suo VAE: è il set adatto a una scheda da 8 GB. Da scaricare: {string.Join(", ", missing.Select(i => i.Nome))} ({Labels.Gb(Downloader.BytesToGet(missing, Dir))}).";
+        RecommendedText = $"FastWan 2.2 5B with its text encoder and VAE: the right set for an 8 GB card. To download: {string.Join(", ", missing.Select(i => i.Nome))} ({Labels.Gb(Downloader.BytesToGet(missing, Dir))}).";
         RaiseAll();
     }
 
@@ -124,12 +124,12 @@ public sealed class ModelsViewModel : Observable
                 if (p.File != file) { file = p.File; start = p.Done; sw.Restart(); }
                 BusyPercent = p.Total > 0 ? 100.0 * p.Done / p.Total : 0;
                 double speed = sw.Elapsed.TotalSeconds > 1 ? (p.Done - start) / sw.Elapsed.TotalSeconds : 0;
-                BusyText = p.Phase == DownloadPhase.Verifico ? $"Verifico {p.File}" : $"Scarico {p.File}: {Labels.Gb(p.Done)} di {Labels.Gb(p.Total)}" + (speed > 0 ? $" · {speed / 1e6:N0} MB/s" : "");
+                BusyText = p.Phase == DownloadPhase.Verifico ? $"Checking {p.File}" : $"Downloading {p.File}: {Labels.Gb(p.Done)} of {Labels.Gb(p.Total)}" + (speed > 0 ? $" · {speed / 1e6:N0} MB/s" : "");
             }), _cts.Token);
             await _m.RescanAsync();
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) when (e is CiakException or HttpRequestException or IOException or UnauthorizedAccessException) { await _m.TellAsync("Download non riuscito", e.Message); }
+        catch (Exception e) when (e is CiakException or HttpRequestException or IOException or UnauthorizedAccessException) { await _m.TellAsync("Download failed", e.Message); }
         finally { _cts.Dispose(); _cts = null; IsBusy = false; Refresh(); }
     }
 
@@ -143,19 +143,19 @@ public sealed class ModelsViewModel : Observable
             foreach (var path in paths.Where(File.Exists))
             {
                 var name = Path.GetFileName(path);
-                if (!ModelLibrary.IsModelFile(path)) { await _m.TellAsync(name, "Non è un modello: servono file .gguf o .safetensors."); continue; }
-                BusyText = $"Leggo {name}";
+                if (!ModelLibrary.IsModelFile(path)) { await _m.TellAsync(name, "This is not a model: .gguf or .safetensors files are needed."); continue; }
+                BusyText = $"Reading {name}";
                 var info = await Task.Run(() => ModelLibrary.Describe(path, "", _m.Settings));
                 var category = ModelLibrary.CategoryOf(info.Kind);
                 SlotAssignment? assign = null;
                 if (category is null)
                 {
-                    if (info.Kind is not (FileKind.NonRiconosciuto or FileKind.ModelloDiTesto)) { await _m.TellAsync(name, info.Detail + "\n\nNon l'ho aggiunto."); continue; }
+                    if (info.Kind is not (FileKind.NonRiconosciuto or FileKind.ModelloDiTesto)) { await _m.TellAsync(name, info.Detail + "\n\nIt was not added."); continue; }
                     if (await AskSlotAsync(info) is not { } a) continue;
                     (assign, category) = a;
                 }
                 try { await ImportOneAsync(path, category); }
-                catch (Exception e) when (e is CiakException or IOException or UnauthorizedAccessException) { await _m.TellAsync($"{name} non aggiunto", e.Message); continue; }
+                catch (Exception e) when (e is CiakException or IOException or UnauthorizedAccessException) { await _m.TellAsync($"{name} not added", e.Message); continue; }
                 if (assign is not null) SaveAssignment(name, assign);
             }
         }
@@ -169,11 +169,11 @@ public sealed class ModelsViewModel : Observable
         var method = ImportMethod.HardLink;
         if (!ModelImporter.CanHardLink(path, Dir))
         {
-            int c = await _m.AskAsync(Path.GetFileName(path), $"Il file è su un altro disco ({Labels.Gb(new FileInfo(path).Length)}). Vuoi copiarlo nella cartella dei modelli o spostarlo?", "Copia", "Sposta", "Annulla");
+            int c = await _m.AskAsync(Path.GetFileName(path), $"The file is on another drive ({Labels.Gb(new FileInfo(path).Length)}). Do you want to copy it to the models folder or move it?", "Copy", "Move", "Cancel");
             if (c is not (0 or 1)) return;
             method = c == 0 ? ImportMethod.Copia : ImportMethod.Sposta;
         }
-        var p = new Progress<double>(v => { BusyPercent = 100 * v; BusyText = $"{(method == ImportMethod.Sposta ? "Sposto" : "Copio")} {Path.GetFileName(path)}"; });
+        var p = new Progress<double>(v => { BusyPercent = 100 * v; BusyText = $"{(method == ImportMethod.Sposta ? "Moving" : "Copying")} {Path.GetFileName(path)}"; });
         var token = _cts!.Token;
         await Task.Run(() => ModelImporter.ImportAsync(path, Dir, category, method, p, token));
     }
@@ -184,7 +184,7 @@ public sealed class ModelsViewModel : Observable
         bool text = f.Kind == FileKind.ModelloDiTesto;
         var recipes = _m.Recipes.Where(r => RecipeGroups.IsVisible(r, _m.Settings) && (!text || r.Slot("llm") is not null)).ToList();
         if (recipes.Count == 0) { await _m.TellAsync(f.Name, f.Detail); return null; }
-        var d = new DialogViewModel(f.Name, f.Detail + (text ? " Se vuoi, puoi aggiungerlo solo come aiuto per uno dei modelli qui sotto, che ne richiedono uno." : " Dimmi a quale modello appartiene e che parte è: di solito è scritto nella pagina da cui l'hai scaricato."), "Aggiungi", "Non aggiungere")
+        var d = new DialogViewModel(f.Name, f.Detail + (text ? " If you want, you can add it only as a helper for one of the models below, which need one." : " Choose which model it belongs to and which part it is: this is usually written on the page you downloaded it from."), "Add", "Don't add")
         { Recipes = recipes, SlotFilter = r => text ? r.Slots.Where(s => s.Id == "llm") : r.Slots };
         d.Recipe = recipes[0];
         if (await _m.AskAsync(d) != 0 || d.Recipe is null || d.Slot is null) return null;
@@ -212,16 +212,16 @@ public sealed class ModelsViewModel : Observable
             }
             SaveAssignment(f.Name, a.Item1);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await _m.TellAsync("Non riesco a spostare il file", e.Message); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await _m.TellAsync("Can't move the file", e.Message); }
         await _m.RescanAsync();
     }
 
     private async Task RemoveAsync(ModelFile f)
     {
         bool linked = FileLinks.Count(f.Path) > 1;
-        var text = linked ? "Il file viene tolto dalla cartella dell'app. L'originale che avevi aggiunto resta dov'è."
-            : $"Il file ({Labels.Gb(f.Size)}) viene eliminato dal disco in modo definitivo, perché questa è l'unica copia che conosco.";
-        if (await _m.AskAsync($"Rimuovere {f.Name}?", text, linked ? "Rimuovi" : "Elimina", "Annulla") != 0) return;
+        var text = linked ? "The file is removed from the app's folder. The original you added stays where it is."
+            : $"The file ({Labels.Gb(f.Size)}) is permanently deleted from the disk, because this is the only copy the app knows about.";
+        if (await _m.AskAsync($"Remove {f.Name}?", text, linked ? "Remove" : "Delete", "Cancel") != 0) return;
         try
         {
             // Il motore può tenere aperto il file: lo fermo, ripartirà da solo.
@@ -231,7 +231,7 @@ public sealed class ModelsViewModel : Observable
             _m.Settings.FastOverrides.Remove(f.Name);
             _m.Save();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await _m.TellAsync("Non riesco a rimuovere il file", e.Message); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await _m.TellAsync("Can't remove the file", e.Message); }
         await _m.ReloadAsync(false);
     }
 }

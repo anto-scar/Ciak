@@ -22,12 +22,12 @@ public partial class App : Application
         // Su questo PC le finestre WPF disegnate dalla scheda restano bianche, anche una di prova con un solo pulsante.
         // Il rendering software basta per questa interfaccia e non toglie VRAM alla generazione.
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
-        // L'interfaccia è in italiano anche se Windows usa un'altra lingua.
+        // L'interfaccia è in inglese (richiesta dell'utente) anche se Windows usa un'altra lingua: date e numeri devono seguirla.
         // Va impostato qui: dentro OnStartup, che è async, la scelta si perderebbe alla fine del metodo.
-        var it = CultureInfo.GetCultureInfo("it-IT");
-        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = it;
-        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = it;
-        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage("it-IT")));
+        var en = CultureInfo.GetCultureInfo("en-GB");
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = en;
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = en;
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage("en-GB")));
     }
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -43,7 +43,7 @@ public partial class App : Application
         _single = new Mutex(true, @"Local\" + AppInfo.Name + ".unica", out bool first);
         if (!first)
         {
-            MessageBox.Show($"{AppInfo.Name} è già aperto.", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show($"{AppInfo.Name} is already open.", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown(0);
             return;
         }
@@ -51,7 +51,7 @@ public partial class App : Application
         {
             Directory.CreateDirectory(AppInfo.LogDir);
             File.AppendAllText(Path.Combine(AppInfo.LogDir, "errori.log"), $"{DateTime.Now:s} {x.Exception}\n\n");
-            MessageBox.Show($"Si è verificato un errore imprevisto:\n\n{x.Exception.Message}\n\nI dettagli sono in {AppInfo.LogDir}.", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"An unexpected error occurred:\n\n{x.Exception.Message}\n\nDetails are in {AppInfo.LogDir}.", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
             x.Handled = true;
         };
         MainWindow = new MainWindow();
@@ -67,6 +67,6 @@ public partial class App : Application
         using var con = new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true };
         void Print(string s) { file.WriteLine(s); try { con.WriteLine(s); } catch (IOException) { } }
         try { return await Task.Run(() => SelfTest.RunAsync(Print)); }
-        catch (Exception ex) { Print("ERRORE " + ex); return false; }
+        catch (Exception ex) { Print("ERROR " + ex); return false; }
     }
 }

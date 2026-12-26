@@ -3,11 +3,11 @@
     <DataTemplate x:Key="SetCard">
       <Border Style="{StaticResource Card}">
         <DockPanel>
-          <Button DockPanel.Dock="Right" Content="Nascondi" Command="{Binding DataContext.Hide, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" VerticalAlignment="Top" Margin="12,0,0,0" ToolTip="Toglie questo modello dagli elenchi. Potrai mostrarlo di nuovo." />
+          <Button DockPanel.Dock="Right" Content="Hide" Command="{Binding DataContext.Hide, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" VerticalAlignment="Top" Margin="12,0,0,0" ToolTip="Removes this model from the lists. You can show it again later." />
           <StackPanel>
             <WrapPanel>
               <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,10,0" />
-              <TextBlock Text="Nuovo, non ancora provato" Visibility="{Binding IsNew, Converter={StaticResource ShowIf}}" Foreground="{DynamicResource SystemFillColorCautionBrush}" FontWeight="SemiBold" />
+              <TextBlock Text="New, not tried yet" Visibility="{Binding IsNew, Converter={StaticResource ShowIf}}" Foreground="{DynamicResource SystemFillColorCautionBrush}" FontWeight="SemiBold" />
             </WrapPanel>
             <TextBlock x:Name="St" Text="{Binding Status}" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
             <TextBlock Text="{Binding Description}" Style="{StaticResource Soft}" FontSize="12" Margin="0,4,0,0" Visibility="{Binding Description, Converter={StaticResource ShowIf}}" />
@@ -21,42 +21,42 @@
   <DockPanel>
     <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="12,10" Visibility="{Binding IsBusy, Converter={StaticResource ShowIf}}">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Content="Interrompi" Command="{Binding CancelBusy}" Margin="12,0,0,0" VerticalAlignment="Center" />
-        <StackPanel><TextBlock Text="{Binding BusyText}" TextTrimming="CharacterEllipsis" /><ProgressBar Value="{Binding BusyPercent, Mode=OneWay}" Height="6" Margin="0,8,0,0" AutomationProperties.Name="Avanzamento" /></StackPanel>
+        <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding CancelBusy}" Margin="12,0,0,0" VerticalAlignment="Center" />
+        <StackPanel><TextBlock Text="{Binding BusyText}" TextTrimming="CharacterEllipsis" /><ProgressBar Value="{Binding BusyPercent, Mode=OneWay}" Height="6" Margin="0,8,0,0" AutomationProperties.Name="Progress" /></StackPanel>
       </DockPanel>
     </Border>
     <DockPanel DockPanel.Dock="Top">
-      <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top"><Button Content="Aggiungi file" Command="{Binding AddFiles}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" /><Button Content="Aggiorna elenco" Command="{Binding Refresh_}" Margin="0,0,14,0" /></WrapPanel>
-      <TextBlock Text="Modelli" Style="{StaticResource Title}" />
+      <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top"><Button Content="Add files" Command="{Binding AddFiles}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" /><Button Content="Refresh list" Command="{Binding Refresh_}" Margin="0,0,14,0" /></WrapPanel>
+      <TextBlock Text="Models" Style="{StaticResource Title}" />
     </DockPanel>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,14,0">
       <StackPanel>
-        <TextBlock Text="Un modello video è fatto di più file che devono andare d'accordo: modello di diffusione, codificatore di testo e VAE. Puoi anche trascinare qui i file .gguf e .safetensors." Style="{StaticResource Soft}" Margin="0,0,0,12" />
+        <TextBlock Text="A video model is made of several files that must match: diffusion model, text encoder and VAE. You can also drag .gguf and .safetensors files here." Style="{StaticResource Soft}" Margin="0,0,0,12" />
         <Border Style="{StaticResource Warn}" Visibility="{Binding NeedsRecommended, Converter={StaticResource ShowIf}}" Padding="16,12">
           <StackPanel>
-            <TextBlock Text="Set consigliato per la tua scheda" FontWeight="SemiBold" />
+            <TextBlock Text="Recommended set for your graphics card" FontWeight="SemiBold" />
             <TextBlock Text="{Binding RecommendedText}" TextWrapping="Wrap" Margin="0,4,0,10" />
-            <Button Content="Scarica il set consigliato" Command="{Binding DownloadSet}" Style="{DynamicResource AccentButtonStyle}" />
+            <Button Content="Download the recommended set" Command="{Binding DownloadSet}" Style="{DynamicResource AccentButtonStyle}" />
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}" Visibility="{Binding NeedsBase, Converter={StaticResource ShowIf}}">
           <DockPanel>
-            <Button DockPanel.Dock="Right" Content="Scarica (5,4 GB)" Command="{Binding DownloadBase}" VerticalAlignment="Center" Margin="12,0,0,0" />
-            <StackPanel><TextBlock Text="Qualità &quot;Massima&quot;: Wan 2.2 5B base" FontWeight="SemiBold" /><TextBlock Text="Facoltativo. Serve solo per la qualità &quot;Massima&quot;, che è molto più lenta." Style="{StaticResource Soft}" /></StackPanel>
+            <Button DockPanel.Dock="Right" Content="Download (5.4 GB)" Command="{Binding DownloadBase}" VerticalAlignment="Center" Margin="12,0,0,0" />
+            <StackPanel><TextBlock Text="&quot;Maximum&quot; quality: Wan 2.2 5B base" FontWeight="SemiBold" /><TextBlock Text="Optional. Only needed for &quot;Maximum&quot; quality, which is much slower." Style="{StaticResource Soft}" /></StackPanel>
           </DockPanel>
         </Border>
-        <TextBlock Text="I tuoi modelli" Style="{StaticResource Head}" />
+        <TextBlock Text="Your models" Style="{StaticResource Head}" />
         <ItemsControl ItemsSource="{Binding Mine}" ItemTemplate="{StaticResource SetCard}" Focusable="False" />
-        <TextBlock Text="File" Style="{StaticResource Head}" />
-        <TextBlock Text="Nessun file. Scarica il set consigliato o aggiungi i tuoi." Style="{StaticResource Soft}" Visibility="{Binding HasFiles, Converter={StaticResource HideIf}}" />
+        <TextBlock Text="Files" Style="{StaticResource Head}" />
+        <TextBlock Text="No files yet. Download the recommended set or add your own." Style="{StaticResource Soft}" Visibility="{Binding HasFiles, Converter={StaticResource HideIf}}" />
         <ItemsControl ItemsSource="{Binding Files}" Focusable="False">
           <ItemsControl.ItemTemplate><DataTemplate>
             <Border Style="{StaticResource Card}" Padding="16,10">
               <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                  <CheckBox Content="Modello veloce" IsChecked="{Binding IsFast, Mode=TwoWay}" Visibility="{Binding CanBeFast, Converter={StaticResource ShowIf}}" Margin="0,0,12,0" ToolTip="Da attivare per FastWan e le altre versioni distillate. Se è sbagliato il video viene rovinato." />
-                  <Button Content="Assegna" Command="{Binding DataContext.Assign, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding CanAssign, Converter={StaticResource ShowIf}}" Margin="0,0,8,0" />
-                  <Button Content="Rimuovi" Command="{Binding DataContext.Remove, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                  <CheckBox Content="Fast model" IsChecked="{Binding IsFast, Mode=TwoWay}" Visibility="{Binding CanBeFast, Converter={StaticResource ShowIf}}" Margin="0,0,12,0" ToolTip="Turn this on for FastWan and other distilled versions. If it is set wrong, the video comes out ruined." />
+                  <Button Content="Assign" Command="{Binding DataContext.Assign, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Visibility="{Binding CanAssign, Converter={StaticResource ShowIf}}" Margin="0,0,8,0" />
+                  <Button Content="Remove" Command="{Binding DataContext.Remove, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
                 </StackPanel>
                 <StackPanel>
                   <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
@@ -70,14 +70,14 @@
         </ItemsControl>
         <Expander Header="{Binding OthersTitle, Mode=OneWay}" Margin="0,16,0,0">
           <StackPanel Margin="0,8,0,0">
-            <TextBlock Text="Con 8 GB di VRAM i modelli grandi (LTX, MiniMax-H3, Wan A14B) lavorano a pezzi tra RAM e scheda: possono funzionare, ma lentamente." Style="{StaticResource Soft}" Margin="0,0,0,8" />
+            <TextBlock Text="With 8 GB of VRAM, large models (LTX, MiniMax-H3, Wan A14B) are processed in pieces between RAM and the graphics card: they may work, but slowly." Style="{StaticResource Soft}" Margin="0,0,0,8" />
             <ItemsControl ItemsSource="{Binding Others}" ItemTemplate="{StaticResource SetCard}" Focusable="False" />
           </StackPanel>
         </Expander>
         <StackPanel Visibility="{Binding HasHidden, Converter={StaticResource ShowIf}}">
-          <TextBlock Text="Nascosti da te" Style="{StaticResource Head}" />
+          <TextBlock Text="Hidden by you" Style="{StaticResource Head}" />
           <ItemsControl ItemsSource="{Binding Hidden}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
-            <Border Style="{StaticResource Card}" Padding="16,8"><DockPanel><Button DockPanel.Dock="Right" Content="Mostra" Command="{Binding DataContext.Unhide, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" /><TextBlock Text="{Binding Name}" VerticalAlignment="Center" /></DockPanel></Border>
+            <Border Style="{StaticResource Card}" Padding="16,8"><DockPanel><Button DockPanel.Dock="Right" Content="Show" Command="{Binding DataContext.Unhide, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" /><TextBlock Text="{Binding Name}" VerticalAlignment="Center" /></DockPanel></Border>
           </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
         </StackPanel>
       </StackPanel>

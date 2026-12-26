@@ -83,8 +83,8 @@ public sealed class EngineClient(HttpClient http)
         using var res = await http.PostAsync(Api + "vid_gen", content, ct);
         var text = await res.Content.ReadAsStringAsync(ct);
         if (res.StatusCode != HttpStatusCode.Accepted)
-            throw new CiakException($"Il motore ha rifiutato la richiesta ({(int)res.StatusCode}): {ErrorText(text)}");
-        return (string?)JsonNode.Parse(text)?["id"] ?? throw new CiakException("Il motore non ha restituito il numero del lavoro.");
+            throw new CiakException($"The engine rejected the request ({(int)res.StatusCode}): {ErrorText(text)}");
+        return (string?)JsonNode.Parse(text)?["id"] ?? throw new CiakException("The engine did not return a job number.");
     }
 
     public async Task<Job> JobAsync(string id, CancellationToken ct = default) =>
@@ -111,7 +111,7 @@ public sealed class EngineClient(HttpClient http)
         foreach (var (slot, f) in c.Files)
         {
             var id = files.FirstOrDefault(x => SamePath(x.Path, f.Path))?.Id
-                ?? throw new CiakException($"Il motore non vede {f.Name}. Premi \"Aggiorna elenco\" nella pagina Modelli.");
+                ?? throw new CiakException($"The engine can't see {f.Name}. Press \"Refresh list\" on the Models page.");
             models[slot] = id;
         }
         var body = new JsonObject

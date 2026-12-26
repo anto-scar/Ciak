@@ -34,7 +34,7 @@ public sealed class ModelSet
     public ModelFile? FastFile { get; init; }
     public ModelFile? BaseFile { get; init; }
     public bool IsReady => Missing.Count == 0;
-    public string Status => IsReady ? "pronto" : "manca " + JoinIt(Missing);
+    public string Status => IsReady ? "ready" : "missing " + JoinIt(Missing);
     public long TotalBytes(Quality q) => FilesFor(q).Values.Sum(f => f.Size);
 
     private bool IsBuiltin5B => Recipe.Id == "wan22-ti2v-5b";
@@ -50,7 +50,7 @@ public sealed class ModelSet
         return d;
     }
 
-    internal static string JoinIt(IReadOnlyList<string> p) => p.Count <= 1 ? string.Concat(p) : string.Join(", ", p.Take(p.Count - 1)) + " e " + p[^1];
+    internal static string JoinIt(IReadOnlyList<string> p) => p.Count <= 1 ? string.Concat(p) : string.Join(", ", p.Take(p.Count - 1)) + " and " + p[^1];
 }
 
 public static class ModelLibrary
@@ -132,13 +132,13 @@ public static class ModelLibrary
 
     public static string SlotName(RecipeSlot s) => s.Id switch
     {
-        "diffusion_model" or "model" => "il modello di diffusione",
-        "high_noise_diffusion_model" => "il modello \"high noise\"",
-        "t5xxl" => $"il codificatore di testo{(s.Label is "" ? "" : $" ({s.Label})")}",
-        "llm" => $"il modello di testo di supporto{(s.Label is "" ? "" : $" ({s.Label})")}",
-        "vae" => "il VAE",
-        "tae" => "il TAE",
-        "audio_vae" => "il VAE audio",
+        "diffusion_model" or "model" => "the diffusion model",
+        "high_noise_diffusion_model" => "the \"high noise\" model",
+        "t5xxl" => $"the text encoder{(s.Label is "" ? "" : $" ({s.Label})")}",
+        "llm" => $"the supporting text model{(s.Label is "" ? "" : $" ({s.Label})")}",
+        "vae" => "the VAE",
+        "tae" => "the TAE",
+        "audio_vae" => "the audio VAE",
         _ => $"\"{(s.Label is "" ? s.Id : s.Label)}\""
     };
 
@@ -198,13 +198,13 @@ public static class ModelLibrary
         if (f.Kind == FileKind.ModelloDiTesto)
         {
             var need = recipes.Where(r => RecipeGroups.IsVisible(r, s) && r.Slot("llm") is not null).Select(r => r.Name).ToList();
-            return f.Detail + (need.Count == 0 ? "" : " Può servire solo come aiuto per alcuni modelli video, per esempio " + need[0] + ".");
+            return f.Detail + (need.Count == 0 ? "" : " It can only be used as a helper for some video models, for example " + need[0] + ".");
         }
-        if (f.Kind == FileKind.NonRiconosciuto) return f.Detail + " Dimmi tu a quale modello appartiene.";
+        if (f.Kind == FileKind.NonRiconosciuto) return f.Detail + " Use Assign to choose which model it belongs to.";
         if (sets.Any(x => x.IsReady && (x.Files.Values.Contains(f) || x.FastFile == f || x.BaseFile == f))) return null;
         var wanted = CategoryOf(f.Kind);
-        if (wanted is not null && !wanted.Equals(f.Category, StringComparison.OrdinalIgnoreCase)) return $"È nella cartella sbagliata: spostalo in {wanted}.";
+        if (wanted is not null && !wanted.Equals(f.Category, StringComparison.OrdinalIgnoreCase)) return $"It is in the wrong folder: move it to {wanted}.";
         var partial = sets.FirstOrDefault(x => x.Files.Values.Contains(f));
-        return partial is null ? "Al momento nessun set lo usa." : $"Per {partial.Recipe.Name} {partial.Status}.";
+        return partial is null ? "No set is using it at the moment." : $"{partial.Recipe.Name}: {partial.Status}.";
     }
 }

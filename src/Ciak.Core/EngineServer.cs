@@ -38,7 +38,7 @@ internal static class ProcessRunner
 {
     public static async Task<RunResult> RunAsync(string exe, IEnumerable<string> args, string? cwd, CancellationToken ct, TimeSpan? timeout = null)
     {
-        if (!File.Exists(exe)) throw new CiakException($"Manca {Path.GetFileName(exe)} in {Path.GetDirectoryName(exe)}.");
+        if (!File.Exists(exe)) throw new CiakException($"{Path.GetFileName(exe)} is missing from {Path.GetDirectoryName(exe)}.");
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardErrorEncoding = Encoding.UTF8, WorkingDirectory = cwd ?? "" };
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
@@ -58,7 +58,7 @@ internal static class ProcessRunner
         {
             try { p.Kill(true); } catch (InvalidOperationException) { }
             ct.ThrowIfCancellationRequested();
-            throw new CiakException($"{Path.GetFileName(exe)} non ha risposto in tempo.");
+            throw new CiakException($"{Path.GetFileName(exe)} did not respond in time.");
         }
     }
 }
@@ -97,11 +97,11 @@ public sealed class EngineServer : IAsyncDisposable
         var sig = string.Join('|', EngineArgs.Build(device, 0, s.ModelDirs, s.Memory, r));
         if (IsRunning && sig == _signature) return false;
         await StopAsync();
-        if (!File.Exists(AppInfo.ServerExe)) throw new CiakException($"Manca il motore: non trovo {AppInfo.ServerExe}.");
+        if (!File.Exists(AppInfo.ServerExe)) throw new CiakException($"The engine is missing: {AppInfo.ServerExe} was not found.");
         foreach (var d in s.ModelDirs.Where(d => d.StartsWith(AppInfo.Root, StringComparison.OrdinalIgnoreCase))) Directory.CreateDirectory(d);
         // Una cartella mancante, per esempio su un disco scollegato, non deve impedire l'avvio.
         var dirs = s.ModelDirs.Where(Directory.Exists).ToList();
-        if (dirs.Count == 0) throw new CiakException("Nessuna delle cartelle dei modelli esiste. Controlla le impostazioni.");
+        if (dirs.Count == 0) throw new CiakException("None of the model folders exist. Check the settings.");
 
         Port = FreePort();
         OpenLog();
@@ -113,7 +113,7 @@ public sealed class EngineServer : IAsyncDisposable
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
         psi.Environment["SD_FFMPEG_PATH"] = AppInfo.FfmpegExe;
-        Write($"[{AppInfo.Name}] avvio: sd-server.exe {string.Join(' ', args.Select(a => a.Contains(' ') ? $"\"{a}\"" : a))}");
+        Write($"[{AppInfo.Name}] start: sd-server.exe {string.Join(' ', args.Select(a => a.Contains(' ') ? $"\"{a}\"" : a))}");
 
         var p = new Process { StartInfo = psi };
         p.OutputDataReceived += (_, e) => Write(e.Data);
@@ -130,14 +130,14 @@ public sealed class EngineServer : IAsyncDisposable
         while (true)
         {
             ct.ThrowIfCancellationRequested();
-            if (p.HasExited) throw new CiakException($"Il motore si è chiuso subito dopo l'avvio (codice {p.ExitCode}). Il log dice perché.");
+            if (p.HasExited) throw new CiakException($"The engine closed right after starting (code {p.ExitCode}). The log says why.");
             try
             {
                 using var res = await http.GetAsync(new Uri(BaseUri, "sdcpp/v1/capabilities"), ct);
                 if (res.StatusCode == HttpStatusCode.OK) break;
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { }
-            if (limit.Elapsed > TimeSpan.FromSeconds(60)) { await StopAsync(); throw new CiakException("Il motore non risponde dopo un minuto dall'avvio."); }
+            if (limit.Elapsed > TimeSpan.FromSeconds(60)) { await StopAsync(); throw new CiakException("The engine is still not responding one minute after starting."); }
             await Task.Delay(200, ct);
         }
         _signature = sig;

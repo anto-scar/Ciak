@@ -42,13 +42,13 @@ public class ExtraTest
         // Sequenza vera del motore: "loading" copre subito il primo passo, i riquadri iniziali leggono il fotogramma di partenza.
         var t = new StageTracker(3);
         string Dopo(string stage, int pass, int? n = null, int? di = null) { t.Update(stage, pass, n, di); return new GenProgress(t.Stage, t.Done, t.Total, 2, 2, null, null).Text; }
-        Assert.Equal("Parte 2 di 2: Leggo la descrizione", Dopo("preparing", 0));
-        Assert.Equal("Parte 2 di 2: Riparto dall'ultimo fotogramma", Dopo("tiling", 0, 2, 6));
-        Assert.Equal("Parte 2 di 2: Genero, passo 1 di 3", Dopo("loading", 1, 40, 825));
-        Assert.Equal("Parte 2 di 2: Genero, passo 3 di 3", Dopo("sampling", 1, 2, 3));
-        Assert.Equal("Parte 2 di 2: Genero, passo 3 di 3", Dopo("loading", 1));
-        Assert.Equal("Parte 2 di 2: Creo i fotogrammi, riquadro 5 di 6", Dopo("tiling", 1, 4, 6));
-        Assert.Equal("Parte 2 di 2: Salvo il video", Dopo("encoding", 1));
+        Assert.Equal("Part 2 of 2: Reading the description", Dopo("preparing", 0));
+        Assert.Equal("Part 2 of 2: Continuing from the last frame", Dopo("tiling", 0, 2, 6));
+        Assert.Equal("Part 2 of 2: Generating, step 1 of 3", Dopo("loading", 1, 40, 825));
+        Assert.Equal("Part 2 of 2: Generating, step 3 of 3", Dopo("sampling", 1, 2, 3));
+        Assert.Equal("Part 2 of 2: Generating, step 3 of 3", Dopo("loading", 1));
+        Assert.Equal("Part 2 of 2: Creating frames, tile 5 of 6", Dopo("tiling", 1, 4, 6));
+        Assert.Equal("Part 2 of 2: Saving the video", Dopo("encoding", 1));
     }
 
     [Fact]

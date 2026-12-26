@@ -3,6 +3,11 @@ using System.Text.Json;
 namespace Ciak.Core;
 
 public enum Quality { Bozza, Veloce, Alta, Massima }
+public static class QualityLabels
+{
+    /// <summary>Nome mostrato. I nomi dell'enum restano in italiano perché sono salvati in impostazioni e cronologia.</summary>
+    public static string Label(this Quality q) => q switch { Quality.Bozza => "Draft", Quality.Veloce => "Fast", Quality.Alta => "High", _ => "Maximum" };
+}
 public enum Aspect { Orizzontale, Verticale, Quadrato }
 public enum MemoryMode { Automatica, Risparmio }
 

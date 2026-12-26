@@ -4,36 +4,36 @@
     <DockPanel>
       <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
         <TextBlock Text="{Binding VramText}" Style="{StaticResource Soft}" FontSize="12" Margin="0,0,0,4" />
-        <ProgressBar Value="{Binding VramPercent, Mode=OneWay}" Height="4" AutomationProperties.Name="VRAM usata" />
+        <ProgressBar Value="{Binding VramPercent, Mode=OneWay}" Height="4" AutomationProperties.Name="VRAM used" />
       </StackPanel>
       <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
         <StackPanel>
-          <TextBlock Text="Genera un video" Style="{StaticResource Title}" />
-          <TextBlock Text="Descrizione" FontWeight="SemiBold" Margin="0,0,0,6" />
-          <TextBox Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="130" MaxHeight="260" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Descrizione" SpellCheck.IsEnabled="False" />
-          <TextBlock Text="In inglese il risultato è di solito migliore. Descrivi soggetto, ambiente, luce e movimento della camera." Style="{StaticResource Soft}" FontSize="12" Margin="0,6,0,14" />
-          <TextBlock Text="Impostazioni" FontWeight="SemiBold" Margin="0,0,0,6" />
-          <Button Command="{Binding GoSettings}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" ToolTip="Apri le impostazioni" AutomationProperties.Name="Riepilogo impostazioni"><TextBlock Text="{Binding Summary}" TextWrapping="Wrap" /></Button>
+          <TextBlock Text="Generate a video" Style="{StaticResource Title}" />
+          <TextBlock Text="Description" FontWeight="SemiBold" Margin="0,0,0,6" />
+          <TextBox Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="130" MaxHeight="260" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Description" SpellCheck.IsEnabled="False" />
+          <TextBlock Text="English usually gives better results. Describe the subject, setting, light and camera movement." Style="{StaticResource Soft}" FontSize="12" Margin="0,6,0,14" />
+          <TextBlock Text="Settings" FontWeight="SemiBold" Margin="0,0,0,6" />
+          <Button Command="{Binding GoSettings}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" ToolTip="Open settings" AutomationProperties.Name="Settings summary"><TextBlock Text="{Binding Summary}" TextWrapping="Wrap" /></Button>
           <TextBlock Text="{Binding LengthNotice}" Visibility="{Binding LengthNotice, Converter={StaticResource ShowIf}}" Style="{StaticResource Soft}" FontSize="12" Margin="0,6,0,0" />
           <StackPanel Visibility="{Binding HasSets, Converter={StaticResource ShowIf}}">
-            <TextBlock Text="Modello" FontWeight="SemiBold" Margin="0,14,0,6" />
-            <ComboBox ItemsSource="{Binding ReadySets}" SelectedItem="{Binding SelectedSet}" DisplayMemberPath="Title" HorizontalAlignment="Stretch" AutomationProperties.Name="Scelta del modello" />
+            <TextBlock Text="Model" FontWeight="SemiBold" Margin="0,14,0,6" />
+            <ComboBox ItemsSource="{Binding ReadySets}" SelectedItem="{Binding SelectedSet}" DisplayMemberPath="Title" HorizontalAlignment="Stretch" AutomationProperties.Name="Model choice" />
           </StackPanel>
           <Border Visibility="{Binding ShowInvite, Converter={StaticResource ShowIf}}" Style="{StaticResource Warn}" Margin="0,14,0,0">
             <StackPanel>
               <TextBlock Text="{Binding InviteText}" TextWrapping="Wrap" />
-              <Button Content="Vai ai modelli" Command="{Binding GoModels}" Margin="0,10,0,2" />
+              <Button Content="Go to models" Command="{Binding GoModels}" Margin="0,10,0,2" />
             </StackPanel>
           </Border>
           <Button Content="{Binding MainButton}" Command="{Binding GenerateCommand}" Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Stretch" Padding="0,9" FontSize="15" Margin="0,18,0,0" />
-          <Button Content="Aggiungi alla coda" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" Margin="0,8,0,0" Visibility="{Binding IsWorking, Converter={StaticResource ShowIf}}" />
+          <Button Content="Add to queue" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" Margin="0,8,0,0" Visibility="{Binding IsWorking, Converter={StaticResource ShowIf}}" />
           <StackPanel Visibility="{Binding HasQueue, Converter={StaticResource ShowIf}}">
-            <TextBlock Text="In coda" Style="{StaticResource Head}" />
+            <TextBlock Text="Queue" Style="{StaticResource Head}" />
             <ItemsControl ItemsSource="{Binding Queue}" Focusable="False">
               <ItemsControl.ItemTemplate><DataTemplate>
                 <Border Style="{StaticResource Card}" Padding="10,8">
                   <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="Togli" Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <Button DockPanel.Dock="Right" Content="Remove" Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" VerticalAlignment="Center" Margin="8,0,0,0" />
                     <StackPanel><TextBlock Text="{Binding Prompt}" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding Summary}" Style="{StaticResource Soft}" FontSize="11" /></StackPanel>
                   </DockPanel>
                 </Border>
@@ -45,32 +45,32 @@
     </DockPanel>
     <DockPanel Grid.Column="2">
       <Border DockPanel.Dock="Top" Style="{StaticResource Bad}" Visibility="{Binding Error, Converter={StaticResource ShowIf}}">
-        <DockPanel><Button DockPanel.Dock="Right" Content="Apri log" Command="{Binding OpenLog}" VerticalAlignment="Center" Margin="12,0,0,0" /><TextBlock Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" /></DockPanel>
+        <DockPanel><Button DockPanel.Dock="Right" Content="Open log" Command="{Binding OpenLog}" VerticalAlignment="Center" Margin="12,0,0,0" /><TextBlock Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" /></DockPanel>
       </Border>
       <Border DockPanel.Dock="Top" Style="{StaticResource Warn}" Visibility="{Binding Notice, Converter={StaticResource ShowIf}}"><TextBlock Text="{Binding Notice}" TextWrapping="Wrap" /></Border>
       <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
         <StackPanel Visibility="{Binding IsWorking, Converter={StaticResource ShowIf}}">
           <TextBlock Text="{Binding StageText}" FontWeight="SemiBold" AutomationProperties.Name="{Binding StageText}" />
-          <ProgressBar Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" Height="6" Margin="0,8" AutomationProperties.Name="Avanzamento" />
+          <ProgressBar Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" Height="6" Margin="0,8" AutomationProperties.Name="Progress" />
           <TextBlock Text="{Binding TimeText}" Style="{StaticResource Soft}" />
         </StackPanel>
         <StackPanel Visibility="{Binding ResultFile, Converter={StaticResource ShowIf}}">
           <TextBlock Text="{Binding ResultText}" Style="{StaticResource Soft}" Margin="0,0,0,10" />
           <WrapPanel>
-            <Button Content="Apri cartella" Command="{Binding OpenFolderCommand}" Margin="0,0,8,0" />
-            <Button Content="Stesso seme" Command="{Binding SameSeedCommand}" Margin="0,0,8,0" ToolTip="Rigenera con la descrizione e le impostazioni attuali, tenendo lo stesso seme" />
-            <Button Content="Nuova variante" Command="{Binding VariantCommand}" ToolTip="Stessa descrizione e stesse impostazioni, con un seme diverso" />
+            <Button Content="Open folder" Command="{Binding OpenFolderCommand}" Margin="0,0,8,0" />
+            <Button Content="Same seed" Command="{Binding SameSeedCommand}" Margin="0,0,8,0" ToolTip="Generate again with the current description and settings, keeping the same seed" />
+            <Button Content="New variation" Command="{Binding VariantCommand}" ToolTip="Same description and same settings, with a different seed" />
           </WrapPanel>
         </StackPanel>
       </StackPanel>
       <Border Style="{StaticResource Card}" Padding="0" Margin="0" ClipToBounds="True">
         <Grid>
-          <TextBlock Text="Il video comparirà qui" Style="{StaticResource Soft}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding ShowPlaceholder, Converter={StaticResource ShowIf}}" />
-          <Image Source="{Binding Preview}" Stretch="Uniform" Margin="8" AutomationProperties.Name="Anteprima" />
-          <MediaElement x:Name="Player" Source="{Binding ResultUri}" LoadedBehavior="Manual" UnloadedBehavior="Manual" Stretch="Uniform" Margin="8" MediaEnded="Loop" MediaFailed="Failed" AutomationProperties.Name="Video generato" />
+          <TextBlock Text="Your video will appear here" Style="{StaticResource Soft}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding ShowPlaceholder, Converter={StaticResource ShowIf}}" />
+          <Image Source="{Binding Preview}" Stretch="Uniform" Margin="8" AutomationProperties.Name="Preview" />
+          <MediaElement x:Name="Player" Source="{Binding ResultUri}" LoadedBehavior="Manual" UnloadedBehavior="Manual" Stretch="Uniform" Margin="8" MediaEnded="Loop" MediaFailed="Failed" AutomationProperties.Name="Generated video" />
           <StackPanel x:Name="CannotPlay" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBlock Text="Il video è pronto, ma Windows non riesce a riprodurlo qui dentro." Style="{StaticResource Soft}" Margin="0,0,0,10" />
-            <Button Content="Apri con un altro programma" Command="{Binding OpenFileCommand}" HorizontalAlignment="Center" />
+            <TextBlock Text="The video is ready, but Windows can't play it here." Style="{StaticResource Soft}" Margin="0,0,0,10" />
+            <Button Content="Open with another program" Command="{Binding OpenFileCommand}" HorizontalAlignment="Center" />
           </StackPanel>
         </Grid>
       </Border>

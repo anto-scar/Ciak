@@ -9,14 +9,14 @@ public enum GenStage { Avvio, Testo, Raccordo, Modello, Fotogrammi, Salvataggio 
 /// <param name="Notice">Spiegazione di un rimedio in corso, se c'è.</param>
 public sealed record GenProgress(GenStage Stage, int? Done, int? Total, int Segment, int Segments, byte[]? Preview, string? Notice)
 {
-    public string Text => (Segments > 1 ? $"Parte {Segment} di {Segments}: " : "") + Stage switch
+    public string Text => (Segments > 1 ? $"Part {Segment} of {Segments}: " : "") + Stage switch
     {
-        GenStage.Avvio => "Preparo il motore",
-        GenStage.Testo => "Leggo la descrizione",
-        GenStage.Raccordo => "Riparto dall'ultimo fotogramma",
-        GenStage.Modello => Total > 0 ? $"Genero, passo {Math.Min((Done ?? 0) + 1, Total.Value)} di {Total}" : "Genero",
-        GenStage.Fotogrammi => Total > 0 ? $"Creo i fotogrammi, riquadro {Math.Min((Done ?? 0) + 1, Total.Value)} di {Total}" : "Creo i fotogrammi",
-        _ => "Salvo il video"
+        GenStage.Avvio => "Preparing the engine",
+        GenStage.Testo => "Reading the description",
+        GenStage.Raccordo => "Continuing from the last frame",
+        GenStage.Modello => Total > 0 ? $"Generating, step {Math.Min((Done ?? 0) + 1, Total.Value)} of {Total}" : "Generating",
+        GenStage.Fotogrammi => Total > 0 ? $"Creating frames, tile {Math.Min((Done ?? 0) + 1, Total.Value)} of {Total}" : "Creating frames",
+        _ => "Saving the video"
     };
 }
 
@@ -83,7 +83,7 @@ public sealed class VideoGenerator(EngineServer server, Settings settings, Actio
     public async Task<GpuDevice> DeviceAsync(CancellationToken ct = default)
     {
         var all = await GpuDevices.ListAsync(ct);
-        var d = GpuDevices.Choose(all, settings.GpuName) ?? throw new CiakException("Il motore non trova nessuna scheda video compatibile. Controlla i driver AMD.");
+        var d = GpuDevices.Choose(all, settings.GpuName) ?? throw new CiakException("The engine can't find a compatible graphics card. Check the AMD drivers.");
         _device = d.Id;
         return d;
     }
@@ -99,9 +99,9 @@ public sealed class VideoGenerator(EngineServer server, Settings settings, Actio
 
     public async Task<VideoOutcome> GenerateAsync(VideoRequest q, IProgress<GenProgress>? progress = null, CancellationToken ct = default)
     {
-        if (q.Prompt.Length == 0) throw new CiakException("Scrivi una descrizione del video.");
+        if (q.Prompt.Length == 0) throw new CiakException("Write a description of the video.");
         if (!q.Set.IsReady) throw new CiakException($"{q.Set.Title}: {q.Set.Status}.");
-        if (q.Set.NeedsBaseDownload(q.Quality)) throw new CiakException("La qualità \"Massima\" richiede il modello Wan 2.2 5B base, che non c'è ancora. Puoi scaricarlo dalla pagina Modelli.");
+        if (q.Set.NeedsBaseDownload(q.Quality)) throw new CiakException("\"Maximum\" quality needs the Wan 2.2 5B base model, which isn't here yet. You can download it from the Models page.");
         var clock = Stopwatch.StartNew();
         var plan = q.Plan;
         var profile = q.Profile;
@@ -171,7 +171,7 @@ public sealed class VideoGenerator(EngineServer server, Settings settings, Actio
                     if (remedies != start) { settings.LearnedRemedies[remedyKey] = remedies; saveSettings(); }
                     return file;
                 }
-                symptom = Symptom.ImmagineVuota;
+                symptom = Symptom.BlankPicture;
             }
             else
             {
@@ -182,13 +182,13 @@ public sealed class VideoGenerator(EngineServer server, Settings settings, Actio
 
             var stage = Recovery.StageOf(server.LogSince(mark), run.LastStage);
             var next = Recovery.Next(symptom, stage, remedies, settings.Memory);
-            server.Note($"sintomo {symptom}, passaggio {stage}, dettaglio \"{detail}\": {next.Message}");
+            server.Note($"symptom {symptom}, stage {stage}, detail \"{detail}\": {next.Message}");
             if (next.Next is null)
             {
-                bool image = symptom == Symptom.Altro && clip.InitImage is null && NeedsImage(detail + server.LogSince(mark));
+                bool image = symptom == Symptom.Other && clip.InitImage is null && NeedsImage(detail + server.LogSince(mark));
                 throw new GenerationException(image
-                    ? "Questo modello richiede un'immagine di partenza, mentre questa versione parte solo dal testo."
-                    : next.Message + (symptom == Symptom.Altro && detail.Length > 0 ? $" Messaggio originale: {detail}" : ""), next.SuggestLowerResolution, image);
+                    ? "This model needs a starting image, but this version only starts from text."
+                    : next.Message + (symptom == Symptom.Other && detail.Length > 0 ? $" Original message: {detail}" : ""), next.SuggestLowerResolution, image);
             }
             remedies = next.Next;
             notice = next.Message;
@@ -233,7 +233,7 @@ public sealed class VideoGenerator(EngineServer server, Settings settings, Actio
                 if (job.IsFinal) throw new OperationCanceledException(ct);
                 if (cancelling.Elapsed > CancelLimit)
                 {
-                    server.Note("annullamento non completato in 20 secondi: chiudo il motore");
+                    server.Note("cancellation not completed within 20 seconds: closing the engine");
                     await server.StopAsync();
                     throw new OperationCanceledException(ct);
                 }

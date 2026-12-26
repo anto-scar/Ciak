@@ -13,7 +13,7 @@ public sealed class QueueItem(VideoRequest request) : Observable
     public VideoRequest Request { get; } = request;
     public string Prompt => Request.Prompt;
     public string Summary => Labels.Summary(Request);
-    private string _state = "In attesa";
+    private string _state = "Waiting";
     public string State { get => _state; set => Set(ref _state, value); }
 }
 
@@ -62,9 +62,9 @@ public sealed class GenerateViewModel : Observable
     public IReadOnlyList<ModelSet> ReadySets { get; private set; } = [];
     public bool HasSets => ReadySets.Count > 0;
     public bool ShowInvite => !HasSets;
-    public string InviteText => _m.EngineError is not null ? "Il motore non è disponibile: " + _m.EngineError
-        : _m.Recipes.Count == 0 ? "Sto preparando l'elenco dei modelli..."
-        : "Non c'è ancora un modello pronto. " + (_m.Sets.FirstOrDefault(s => s.Recipe.Id == "wan22-ti2v-5b") is { } w ? $"Per il set consigliato {w.Status}. " : "") + "Scarica il set consigliato o aggiungi i tuoi file.";
+    public string InviteText => _m.EngineError is not null ? "The engine is not available: " + _m.EngineError
+        : _m.Recipes.Count == 0 ? "Preparing the list of models..."
+        : "No model is ready yet. " + (_m.Sets.FirstOrDefault(s => s.Recipe.Id == "wan22-ti2v-5b") is { } w ? $"Recommended set: {w.Status}. " : "") + "Download the recommended set or add your own files.";
 
     private ModelSet? _set;
     public ModelSet? SelectedSet
@@ -84,8 +84,8 @@ public sealed class GenerateViewModel : Observable
     public string Summary => SelectedSet is { } s ? Labels.Summary(VideoRequest.From(_m.Settings, s, "")) : Labels.Summary(_m.Settings);
     /// <summary>Avviso per i video lunghi, visibile prima di generare.</summary>
     public string? LengthNotice => SelectedSet is not { } s ? null
-        : VideoRequest.From(_m.Settings, s, "").Plan is { IsChained: true } p ? $"Il video è composto da {p.Segments.Count} parti unite tra loro: dopo alcune parti colori e soggetto possono cambiare."
-        : _m.Settings.DurationSeconds > Frames.MaxSeconds(s.Recipe) ? $"Questo modello arriva al massimo a {Frames.MaxSeconds(s.Recipe)} secondi." : null;
+        : VideoRequest.From(_m.Settings, s, "").Plan is { IsChained: true } p ? $"The video is made of {p.Segments.Count} parts joined together: after a few parts, colours and subject may change."
+        : _m.Settings.DurationSeconds > Frames.MaxSeconds(s.Recipe) ? $"This model can make at most {Frames.MaxSeconds(s.Recipe)} seconds." : null;
 
     private void RaiseSummary() { Raise(nameof(Summary)); Raise(nameof(LengthNotice)); }
 
@@ -107,7 +107,7 @@ public sealed class GenerateViewModel : Observable
     public bool IsWorking { get => _working; private set { if (Set(ref _working, value)) { Raise(nameof(MainButton)); Raise(nameof(ShowPlaceholder)); } } }
     private bool _cancelling;
     public bool IsCancelling { get => _cancelling; private set { if (Set(ref _cancelling, value)) Raise(nameof(MainButton)); } }
-    public string MainButton => IsCancelling ? "Annullo..." : IsWorking ? "Annulla" : "Genera";
+    public string MainButton => IsCancelling ? "Cancelling..." : IsWorking ? "Cancel" : "Generate";
     private string _stage = "";
     public string StageText { get => _stage; private set => Set(ref _stage, value); }
     private string? _notice;
@@ -144,15 +144,15 @@ public sealed class GenerateViewModel : Observable
         if (name is null) return;
         if (await Task.Run(() => _m.GpuMemory.Read(name)) is { } u)
         {
-            VramText = $"VRAM {(double)u.Used / (1L << 30):N1} di {(double)u.Total / (1L << 30):N1} GB";
+            VramText = $"VRAM {(double)u.Used / (1L << 30):N1} of {(double)u.Total / (1L << 30):N1} GB";
             VramPercent = u.Total > 0 ? 100.0 * u.Used / u.Total : 0;
         }
     }
 
     private void UpdateTime()
     {
-        var t = $"Tempo trascorso {Labels.Time(_clock.Elapsed)}";
-        if (_estimate is { } e) t += _clock.Elapsed.TotalSeconds < e ? $" · circa {Labels.Time(TimeSpan.FromSeconds(e - _clock.Elapsed.TotalSeconds))} rimanenti" : " · quasi finito";
+        var t = $"Elapsed {Labels.Time(_clock.Elapsed)}";
+        if (_estimate is { } e) t += _clock.Elapsed.TotalSeconds < e ? $" · about {Labels.Time(TimeSpan.FromSeconds(e - _clock.Elapsed.TotalSeconds))} left" : " · almost done";
         TimeText = t;
     }
 
@@ -165,7 +165,7 @@ public sealed class GenerateViewModel : Observable
         {
             if (q.Set.NeedsBaseDownload(q.Quality))
             {
-                if (await _m.AskAsync("Manca il modello per \"Massima\"", "La qualità \"Massima\" usa il modello Wan 2.2 5B base (5,4 GB), che non c'è ancora. Vuoi scaricarlo?", "Scarica", "Non ora") == 0)
+                if (await _m.AskAsync("The model for \"Maximum\" is missing", "\"Maximum\" quality uses the Wan 2.2 5B base model (5.4 GB), which isn't here yet. Do you want to download it?", "Download", "Not now") == 0)
                 {
                     _m.Page = 1;
                     _m.Models.DownloadBase.Execute(null);
@@ -189,11 +189,11 @@ public sealed class GenerateViewModel : Observable
         {
             var top = u.Processes.Where(p => p.Pid != _m.Server.ProcessId).GroupBy(p => p.Name).Select(g => (g.Key, Bytes: g.Sum(p => p.Bytes))).OrderByDescending(p => p.Bytes).Take(4);
             var list = string.Join("\n", top.Select(p => $"• {Labels.Program(p.Key)}: {Labels.Gb(p.Bytes)}"));
-            if (await _m.AskAsync("La memoria della scheda è occupata", $"Altri programmi usano {Labels.Gb(others)} di VRAM:\n\n{list}\n\nSe hai un modello caricato in LM Studio, scaricalo prima di continuare. Altrimenti la generazione può essere molto lenta o fallire.", "Genera comunque", "Annulla") != 0) return false;
+            if (await _m.AskAsync("The graphics card memory is in use", $"Other programs are using {Labels.Gb(others)} of VRAM:\n\n{list}\n\nIf you have a model loaded in LM Studio, unload it before continuing. Otherwise generation may be very slow or fail.", "Generate anyway", "Cancel") != 0) return false;
         }
         long need = q.Set.TotalBytes(q.Quality), free = SystemMemory.FreeRamWith(_m.Server.ProcessId);
         if (!_m.Server.IsRunning || q.Set.Key != _lastKey)
-            if (need > free && await _m.AskAsync("Poca RAM libera", $"I file di questo modello pesano {Labels.Gb(need)}, ma la RAM libera è {Labels.Gb(free)}. Può funzionare, ma lentamente. Chiudere altri programmi aiuta.", "Genera comunque", "Annulla") != 0) return false;
+            if (need > free && await _m.AskAsync("Low free RAM", $"This model's files take {Labels.Gb(need)}, but only {Labels.Gb(free)} of RAM is free. It may work, but slowly. Closing other programs helps.", "Generate anyway", "Cancel") != 0) return false;
         return true;
     }
     private string? _lastKey;
@@ -223,7 +223,7 @@ public sealed class GenerateViewModel : Observable
         _cts = new();
         _clock.Restart();
         _estimate = _m.Settings.Timings.TryGetValue(q.TimingKey, out var t) ? t : null;
-        (Preview, ResultFile, Notice, StageText, Progress, IsIndeterminate) = (null, null, null, "Preparo il motore", 0, true);
+        (Preview, ResultFile, Notice, StageText, Progress, IsIndeterminate) = (null, null, null, "Preparing the engine", 0, true);
         UpdateTime();
         var progress = new Progress<GenProgress>(OnProgress);
         bool wasUntried = RecipeGroups.IsUntried(q.Set.Recipe, _m.Settings);
@@ -233,7 +233,7 @@ public sealed class GenerateViewModel : Observable
             var v = await Task.Run(() => _m.Generator.GenerateAsync(q, progress, token));
             _last = q;
             _lastKey = q.Set.Key;
-            ResultText = $"{Labels.Summary(q)} · seme {q.Seed} · fatto in {Labels.Time(v.Elapsed)}";
+            ResultText = $"{Labels.Summary(q)} · seed {q.Seed} · made in {Labels.Time(v.Elapsed)}";
             Preview = null;
             _playable = await PlayableAsync(v.File);
             ResultFile = v.File;
@@ -244,7 +244,7 @@ public sealed class GenerateViewModel : Observable
         catch (GenerationException e) when (e.NeedsImage)
         {
             Fail(e.Message);
-            if (await _m.AskAsync("Questo modello non parte dal testo", $"{q.Set.Recipe.Name} richiede un'immagine di partenza, che questa versione non permette di caricare. Vuoi nasconderlo dall'elenco?", "Nascondi", "Lascialo visibile") == 0)
+            if (await _m.AskAsync("This model doesn't start from text", $"{q.Set.Recipe.Name} needs a starting image, which this version can't load. Do you want to hide it from the list?", "Hide", "Keep it visible") == 0)
             {
                 _m.Settings.HiddenRecipes.Add(q.Set.Recipe.Id);
                 _m.Save();
@@ -256,7 +256,7 @@ public sealed class GenerateViewModel : Observable
             Fail(e.Message);
             var lower = q.Quality == Quality.Veloce ? Quality.Bozza : Quality.Veloce;
             var (w, h) = Profiles.Resolution(q.Set.Recipe, lower, q.Aspect);
-            if (await _m.AskAsync("Risoluzione troppo alta", $"{e.Message}\n\nVuoi riprovare con la qualità \"{lower}\" ({w}×{h})? Le impostazioni restano quelle che hai scelto.", $"Riprova in {lower}", "No") == 0)
+            if (await _m.AskAsync("Resolution too high", $"{e.Message}\n\nDo you want to try again with \"{lower.Label()}\" quality ({w}×{h})? Your settings stay as you chose them.", $"Try again in {lower.Label()}", "No") == 0)
             {
                 Error = null;
                 Queue.Insert(0, new(q with { Quality = lower }));
@@ -264,7 +264,7 @@ public sealed class GenerateViewModel : Observable
         }
         catch (Exception e) when (e is CiakException or HttpRequestException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            Fail(e is CiakException ? e.Message : "Qualcosa è andato storto: " + e.Message);
+            Fail(e is CiakException ? e.Message : "Something went wrong: " + e.Message);
         }
         finally
         {
@@ -289,7 +289,7 @@ public sealed class GenerateViewModel : Observable
         catch (Exception e) when (e is CiakException or IOException or UnauthorizedAccessException) { return null; }
     }
 
-    private void Fail(string text) { Preview = null; Error = text; _m.Server.Note("mostrato all'utente: " + text); }
+    private void Fail(string text) { Preview = null; Error = text; _m.Server.Note("shown to the user: " + text); }
 
     private void OnProgress(GenProgress p)
     {
@@ -317,7 +317,7 @@ public sealed class GenerateViewModel : Observable
     {
         if (_cts is null) return;
         IsCancelling = true;
-        StageText = "Annullo il video in corso";
+        StageText = "Cancelling the current video";
         IsIndeterminate = true;
         _cts.Cancel();
     }

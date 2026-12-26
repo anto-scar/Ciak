@@ -15,8 +15,8 @@ public sealed record Remedies
     public static readonly Remedies None = new();
 }
 
-public enum WorkStage { Testo, Modello, Vae, Salvataggio }
-public enum Symptom { Memoria, DriverRiavviato, ImmagineVuota, Altro }
+public enum WorkStage { Text, Model, Vae, Saving }
+public enum Symptom { Memory, DriverRestarted, BlankPicture, Other }
 
 /// <param name="Next">Rimedi con cui riprovare, null se non resta altro da tentare.</param>
 /// <param name="SuggestLowerResolution">Da proporre all'utente, mai da fare da soli.</param>
@@ -29,43 +29,43 @@ public static partial class Recovery
     [GeneratedRegex(@"out ?of ?(device|host)? ?memory|OutOf(Device|Host)Memory|allocation failed|failed to allocate|unable to allocate|insufficient memory|bad_alloc", RegexOptions.IgnoreCase)] private static partial Regex Memory();
 
     public static Symptom Classify(string text, bool serverDied) =>
-        DeviceLost().IsMatch(text) ? Symptom.DriverRiavviato :
-        serverDied || Memory().IsMatch(text) ? Symptom.Memoria : Symptom.Altro;
+        DeviceLost().IsMatch(text) ? Symptom.DriverRestarted :
+        serverDied || Memory().IsMatch(text) ? Symptom.Memory : Symptom.Other;
 
     /// <summary>In quale passaggio era il lavoro, secondo il log e l'ultimo avanzamento ricevuto.</summary>
     public static WorkStage StageOf(string log, string? progressStage)
     {
-        if (progressStage is "encoding") return WorkStage.Salvataggio;
+        if (progressStage is "encoding") return WorkStage.Saving;
         if (progressStage is "tiling" or "vae_decode" or "vae_encode" || log.Contains("sample completed in")) return WorkStage.Vae;
-        if (progressStage is "sampling" || log.Contains("encode_prompt completed in")) return WorkStage.Modello;
-        return WorkStage.Testo;
+        if (progressStage is "sampling" || log.Contains("encode_prompt completed in")) return WorkStage.Model;
+        return WorkStage.Text;
     }
 
     public static RecoveryStep Next(Symptom symptom, WorkStage stage, Remedies r, MemoryMode mode = MemoryMode.Automatica)
     {
-        const string retry = " Riprovo ";
+        const string retry = " Trying again ";
         switch (symptom)
         {
-            case Symptom.DriverRiavviato:
+            case Symptom.DriverRestarted:
                 return !r.Segmented
-                    ? new(r with { Segmented = true }, "Il driver video si è riavviato." + retry + "dividendo il lavoro in parti più piccole.")
-                    : new(null, "Il driver video si riavvia ancora: questa risoluzione è troppo pesante per la scheda.", true);
-            case Symptom.ImmagineVuota:
-                return r.Scale == 0 ? new(r with { Scale = 0.0078125 }, "Il video è venuto tutto nero o tutto bianco." + retry + "riducendo i valori intermedi del calcolo.")
-                    : r.Scale > 0.00390625 ? new(r with { Scale = 0.00390625 }, "Il video è ancora vuoto." + retry + "con valori intermedi più piccoli.")
-                    : new(null, "Il video resta tutto nero o tutto bianco anche dopo due rimedi.");
-            case Symptom.Memoria when stage == WorkStage.Testo:
-                return !r.TextOnCpu ? new(r with { TextOnCpu = true }, "Memoria insufficiente mentre leggo la descrizione." + retry + "usando il processore per questo passaggio.")
-                    : new(null, "La lettura della descrizione non riesce nemmeno sul processore.");
-            case Symptom.Memoria when stage == WorkStage.Modello:
-                return !r.LowVram && mode != MemoryMode.Risparmio ? new(r with { LowVram = true }, "Memoria video insufficiente durante la generazione." + retry + "in modalità risparmio, più lenta.")
-                    : new(null, "La memoria video non basta per questa risoluzione.", true);
-            case Symptom.Memoria when stage == WorkStage.Vae:
-                return !r.SmallTiles ? new(r with { SmallTiles = true }, "Memoria video insufficiente mentre creo i fotogrammi." + retry + "a riquadri più piccoli.")
-                    : !r.VaeOnCpu ? new(r with { VaeOnCpu = true }, "Memoria video ancora insufficiente." + retry + "creando i fotogrammi con il processore: sarà molto più lento.")
-                    : new(null, "I fotogrammi non si riescono a creare nemmeno sul processore.", true);
+                    ? new(r with { Segmented = true }, "The graphics driver restarted." + retry + "with the work split into smaller parts.")
+                    : new(null, "The graphics driver keeps restarting: this resolution is too heavy for the card.", true);
+            case Symptom.BlankPicture:
+                return r.Scale == 0 ? new(r with { Scale = 0.0078125 }, "The video came out all black or all white." + retry + "with smaller intermediate values in the calculation.")
+                    : r.Scale > 0.00390625 ? new(r with { Scale = 0.00390625 }, "The video is still blank." + retry + "with even smaller intermediate values.")
+                    : new(null, "The video is still all black or all white after two fixes.");
+            case Symptom.Memory when stage == WorkStage.Text:
+                return !r.TextOnCpu ? new(r with { TextOnCpu = true }, "Not enough memory while reading the description." + retry + "using the processor for this stage.")
+                    : new(null, "Reading the description fails even on the processor.");
+            case Symptom.Memory when stage == WorkStage.Model:
+                return !r.LowVram && mode != MemoryMode.Risparmio ? new(r with { LowVram = true }, "Not enough video memory during generation." + retry + "in saver mode, which is slower.")
+                    : new(null, "There isn't enough video memory for this resolution.", true);
+            case Symptom.Memory when stage == WorkStage.Vae:
+                return !r.SmallTiles ? new(r with { SmallTiles = true }, "Not enough video memory while creating the frames." + retry + "with smaller tiles.")
+                    : !r.VaeOnCpu ? new(r with { VaeOnCpu = true }, "Still not enough video memory." + retry + "creating the frames on the processor: this will be much slower.")
+                    : new(null, "The frames can't be created even on the processor.", true);
             default:
-                return new(null, "Il motore ha segnalato un errore.");
+                return new(null, "The engine reported an error.");
         }
     }
 }

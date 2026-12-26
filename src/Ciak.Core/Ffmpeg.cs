@@ -10,7 +10,7 @@ public static class Ffmpeg
     private static async Task<RunResult> Run(IEnumerable<string> args, CancellationToken ct)
     {
         var r = await ProcessRunner.RunAsync(AppInfo.FfmpegExe, ["-hide_banner", "-nostdin", "-v", "error", "-y", .. args], null, ct);
-        return r.ExitCode == 0 ? r : throw new CiakException($"FFmpeg non è riuscito a lavorare il video: {r.Error.Trim()}");
+        return r.ExitCode == 0 ? r : throw new CiakException($"FFmpeg couldn't process the video: {r.Error.Trim()}");
     }
 
     /// <summary>L'MP4 del server è frammentato: così diventa scorribile ovunque.</summary>
@@ -20,11 +20,11 @@ public static class Ffmpeg
     public static async Task<VideoInfo> ProbeAsync(string file, CancellationToken ct = default)
     {
         var r = await ProcessRunner.RunAsync(AppInfo.FfprobeExe, ["-v", "error", "-count_frames", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,nb_read_frames:format=duration", "-of", "json", file], null, ct);
-        if (r.ExitCode != 0) throw new CiakException($"Il video non si legge: {r.Error.Trim()}");
+        if (r.ExitCode != 0) throw new CiakException($"The video can't be read: {r.Error.Trim()}");
         using var d = JsonDocument.Parse(r.Output);
         var streams = d.RootElement.GetProperty("streams").EnumerateArray().ToList();
         var v = streams.FirstOrDefault(s => s.GetProperty("codec_type").GetString() == "video");
-        if (v.ValueKind == JsonValueKind.Undefined) throw new CiakException("Il file non contiene un video.");
+        if (v.ValueKind == JsonValueKind.Undefined) throw new CiakException("The file doesn't contain a video.");
         var rate = v.GetProperty("r_frame_rate").GetString()!.Split('/');
         double fps = double.Parse(rate[0], CultureInfo.InvariantCulture) / double.Parse(rate[1], CultureInfo.InvariantCulture);
         int frames = int.Parse(v.GetProperty("nb_read_frames").GetString()!, CultureInfo.InvariantCulture);
@@ -35,7 +35,7 @@ public static class Ffmpeg
 
     public static async Task<byte[]> FramePngAsync(string file, int index, CancellationToken ct = default) =>
         (await Run(["-i", file, "-vf", $"select=eq(n\\,{index})", "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"], ct)).Raw is { Length: > 0 } b
-            ? b : throw new CiakException("Non riesco a leggere l'ultimo fotogramma dello spezzone.");
+            ? b : throw new CiakException("Can't read the last frame of the clip.");
 
     public static Task ThumbnailAsync(string file, string jpg, CancellationToken ct = default) =>
         Run(["-i", file, "-vf", "thumbnail=24,scale=320:320:force_original_aspect_ratio=decrease", "-frames:v", "1", "-q:v", "4", jpg], ct);
