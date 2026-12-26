@@ -5,7 +5,8 @@ La specifica completa è in `Ciak-PROMPT.md`: rileggerla prima di cambiare fase.
 ## Stato
 
 - Fase 0 (ambiente): chiusa il 26/12/2026, elenco dei download approvato dall'utente.
-- Fase 1 (motore senza app): in corso. Fasi 2-5: da fare.
+- Fase 1 (motore senza app): chiusa il 26/12/2026, misure in `MISURE.md`. 832x480 e 1280x704 corretti.
+- Fase 2 (nucleo): in corso. Fasi 3-5: da fare.
 
 ## Comandi
 
@@ -38,9 +39,14 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 
 ## Scoperte
 
-- `vulkaninfo` elenca la RX 9060 XT **due volte** (due driver Vulkan registrati, API 1.4.349 e 1.4.315) più la GPU integrata. Da verificare in fase 1 se anche `sd-server.exe --list-devices` la ripete: la scelta per nome deve reggere i doppioni.
+- `vulkaninfo` elenca la RX 9060 XT **due volte** (due driver Vulkan registrati, API 1.4.349 e 1.4.315) più la GPU integrata. `sd-server.exe --list-devices` invece la elenca una volta sola: `Vulkan0` è la RX 9060 XT, `Vulkan1` l'integrata. Le righe utili sono quelle con la tabulazione; prima stampa anche righe di log.
 - A riposo Windows occupa già circa 1 GB di VRAM (soprattutto `dwm`).
 - `--list-devices` e `SD_FFMPEG_PATH` non compaiono nei cinque documenti citati dal prompt, ma esistono nel sorgente del tag (`examples/common/common.cpp`, `src/dgl/ops/ffmpeg_process.cpp`).
 - Tutte le 19 ricette video elencate nel prompt esistono al tag. `wan22-ti2v-5b` non dichiara `fps`, come previsto, e di suo vale 33 fotogrammi e 20 passi.
 - Il server ha `--completed-ttl-seconds` per la durata dei risultati finiti.
 - Se la memoria non basta, il motore riprova già da solo la decodifica VAE con riquadri più piccoli (`docs/guides/performance.md`).
+- **Argomenti di avvio scelti** (motivi in `MISURE.md`): `--conv-direct auto,vae=on --offload-to-cpu` anche nel profilo "automatica". Il profilo "risparmio" aggiunge `--max-vram -1`.
+- Riquadri VAE: 256×256 con `target_overlap` 0,25.
+- "Alta" (1280×704) impiega 7 min 24 s: è la qualità predefinita.
+- `progress.stage` assume anche i valori `loading` e `tiling`, non elencati in `api.md`. Il VAE si vede come `tiling` con riquadri fatti/totali, non come `vae_decode`: accettare entrambi.
+- Il pacchetto del motore contiene `start-server.bat` e `.sh`: tolti da `engine\`.
