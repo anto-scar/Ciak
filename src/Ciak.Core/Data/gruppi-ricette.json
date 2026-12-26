@@ -1,0 +1,9 @@
+{
+  "partonoDalTesto": [
+    "wan22-ti2v-5b", "wan22-t2v", "wan21-t2v", "wan21-vace", "ltx25-dev", "ltx23-distilled", "ltx23-dev",
+    "hunyuan-video-15-t2v", "minimax-h3-fl2va", "hyperflow-h3-flash-fl2va", "lingbot-video-dense", "lingbot-video-moe"
+  ],
+  "richiedonoAltro": [
+    "wan22-i2v", "wan22-s2v", "wan21-i2v", "wan21-flf2v", "hunyuan-video-15-i2v", "minimax-h3-ref2va", "hyperflow-h3-flash-ref2va"
+  ]
+}

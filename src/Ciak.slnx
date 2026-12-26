@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Ciak.App/Ciak.App.csproj" />
+  <Project Path="Ciak.Core/Ciak.Core.csproj" />
+  <Project Path="Ciak.Tests/Ciak.Tests.csproj" />
+</Solution>

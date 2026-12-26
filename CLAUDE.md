@@ -6,11 +6,26 @@ La specifica completa è in `Ciak-PROMPT.md`: rileggerla prima di cambiare fase.
 
 - Fase 0 (ambiente): chiusa il 26/12/2026, elenco dei download approvato dall'utente.
 - Fase 1 (motore senza app): chiusa il 26/12/2026, misure in `MISURE.md`. 832x480 e 1280x704 corretti.
-- Fase 2 (nucleo): in corso. Fasi 3-5: da fare.
+- Fase 2 (nucleo): chiusa il 26/12/2026. Test e selftest riusciti.
+- Fase 3 (interfaccia): in corso. Fasi 4-5: da fare. Il nucleo unisce già gli spezzoni lunghi (`VideoGenerator`), ma non è ancora provato sulla scheda.
 
 ## Comandi
 
-Nessun codice ancora. Pubblicazione prevista (fase 5):
+Compilazione, test automatici (senza scheda video) e selftest (circa 35 s, usa la scheda):
+
+```powershell
+dotnet build C:\Claude\Ciak\src\Ciak.slnx
+```
+
+```powershell
+dotnet test C:\Claude\Ciak\src\Ciak.Tests
+```
+
+```powershell
+Start-Process C:\Claude\Ciak\src\Ciak.App\bin\Debug\net10.0-windows\Ciak.exe --selftest -Wait
+```
+
+Esito del selftest in `%LOCALAPPDATA%\Ciak\log\selftest.txt`. Pubblicazione (fase 5):
 
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o C:\Claude\Ciak\dist
@@ -50,3 +65,13 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 - "Alta" (1280×704) impiega 7 min 24 s: è la qualità predefinita.
 - `progress.stage` assume anche i valori `loading` e `tiling`, non elencati in `api.md`. Il VAE si vede come `tiling` con riquadri fatti/totali, non come `vae_decode`: accettare entrambi.
 - Il pacchetto del motore contiene `start-server.bat` e `.sh`: tolti da `engine\`.
+
+## Codice (`src\`)
+
+- `Ciak.Core`: nucleo senza interfaccia. `AppInfo.Name` è l'unico posto con il nome dell'app.
+  - `Data\gruppi-ricette.json`: i due elenchi di ricette. `Data\download.json`: file da scaricare con SHA-256.
+  - `EngineServer` (processo, Job Object, log), `EngineClient` (HTTP), `VideoGenerator` (un video dall'inizio alla fine, rimedi compresi), `Recovery` (tabella degli errori), `ModelInspector` e `ModelLibrary` (file e set), `Frames` e `Profiles`.
+- `Ciak.App`: WPF e `--selftest`. `Ciak.Tests`: xunit, con le risposte vere del server in `Dati\`.
+- I GGUF di FastWan non hanno metadati: si riconoscono solo dai tensori.
+- Gli spezzoni lunghi hanno durata simile tra loro (6 s = 73 + 73 fotogrammi), per non lasciarne uno finale troppo corto. Il seme aumenta di 1 a ogni spezzone.
+- `tasklist` può mostrare `sd-server.exe` ancora per un attimo dopo la chiusura: Windows sta liberando la VRAM.

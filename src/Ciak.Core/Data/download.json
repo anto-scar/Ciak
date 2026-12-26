@@ -1,0 +1,24 @@
+{
+  "consigliati": [
+    {
+      "nome": "FastWan2.2-TI2V-5B-q8_0.gguf", "cartella": "diffusion_models", "byte": 5412844128,
+      "sha256": "b62f50ff87c4dfa2910c6883d45015e05b709366581698b302e259e7f25c9208",
+      "url": "https://huggingface.co/Green-Sky/FastWan2.2-TI2V-5B-FullAttn-GGUF/resolve/main/FastWan2.2-TI2V-5B-q8_0.gguf"
+    },
+    {
+      "nome": "umt5-xxl-encoder-Q8_0.gguf", "cartella": "text_encoders", "byte": 6043068256,
+      "sha256": "2521d4de0bf9e1cc6549866463ceae85e4ec3239bc6063f7488810be39033bbc",
+      "url": "https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q8_0.gguf"
+    },
+    {
+      "nome": "wan2.2_vae.safetensors", "cartella": "vae", "byte": 1409400960,
+      "sha256": "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/vae/wan2.2_vae.safetensors"
+    }
+  ],
+  "massima": {
+    "nome": "Wan2.2-TI2V-5B-Q8_0.gguf", "cartella": "diffusion_models", "byte": 5400179040,
+    "sha256": "57bece983817ab2f957546683bb670f13be7d99022d45674840cd999a050ea8f",
+    "url": "https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF/resolve/main/Wan2.2-TI2V-5B-Q8_0.gguf"
+  }
+}
