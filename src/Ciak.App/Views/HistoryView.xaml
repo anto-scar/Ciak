@@ -2,23 +2,29 @@
   <DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="History" Style="{StaticResource Title}" />
     <Grid>
-      <TextBlock Text="The videos you generate will appear here." Style="{StaticResource Soft}" Visibility="{Binding IsEmpty, Converter={StaticResource ShowIf}}" />
-      <ListBox ItemsSource="{Binding Items}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Generated videos">
-        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+      <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource ShowIf}}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,60">
+        <Viewbox Width="72" Height="72"><Grid Width="256" Height="256"><Path Data="{StaticResource LogoShape}" Fill="{DynamicResource CardStrokeColorDefaultBrush}" /></Grid></Viewbox>
+        <TextBlock Text="The videos you generate will appear here." Style="{StaticResource Soft}" HorizontalAlignment="Center" Margin="0,12,0,16" />
+        <Button Content="Generate a video" Command="{Binding GoGenerate}" HorizontalAlignment="Center" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Items}" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Generated videos">
+        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Focusable" Value="False" /><Setter Property="AutomationProperties.Name" Value="{Binding Prompt}" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
         <ListBox.ItemTemplate><DataTemplate>
-          <Border Style="{StaticResource Card}" Margin="0,0,14,8" Padding="12">
+          <Border Style="{StaticResource Card}" Margin="0,0,14,10" Padding="14">
             <DockPanel>
-              <Border DockPanel.Dock="Left" Width="150" Height="96" CornerRadius="4" Background="{DynamicResource ControlFillColorSecondaryBrush}" Margin="0,0,14,0"><Image Source="{Binding Thumbnail, TargetNullValue={x:Null}}" Stretch="Uniform" /></Border>
-              <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="14,0,0,0">
-                <Button Content="Reuse everything" Command="{Binding DataContext.Reuse, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" HorizontalAlignment="Stretch" />
-                <Button Content="Open" Command="{Binding DataContext.Open, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" HorizontalAlignment="Stretch" Margin="0,6,0,0" />
-                <Button Content="Open folder" Command="{Binding DataContext.OpenFolder, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" HorizontalAlignment="Stretch" Margin="0,6,0,0" />
-              </StackPanel>
-              <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="{Binding Prompt}" TextWrapping="Wrap" MaxHeight="56" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" ToolTip="{Binding Prompt}" />
-                <TextBlock Text="{Binding Details}" Margin="0,4,0,0" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding More}" Style="{StaticResource Soft}" FontSize="12" Margin="0,2,0,0" />
-              </StackPanel>
+              <Border DockPanel.Dock="Left" Width="200" Height="114" CornerRadius="6" Background="{DynamicResource StageBrush}" Margin="0,0,18,0" VerticalAlignment="Top"><Image Source="{Binding Thumbnail, TargetNullValue={x:Null}}" Stretch="Uniform" /></Border>
+              <DockPanel>
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                  <Button Content="Reuse everything" Tag="&#xE72C;" ContentTemplate="{StaticResource WithIcon}" Command="{Binding DataContext.Reuse, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="0,0,8,0" ToolTip="Puts the description, the settings and the seed back on the Generate page" />
+                  <Button Content="Open" Tag="&#xE768;" ContentTemplate="{StaticResource WithIcon}" Command="{Binding DataContext.Open, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="0,0,8,0" />
+                  <Button Content="Open folder" Tag="&#xE838;" ContentTemplate="{StaticResource WithIcon}" Command="{Binding DataContext.OpenFolder, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                </WrapPanel>
+                <StackPanel>
+                  <TextBlock Text="{Binding Prompt}" TextWrapping="Wrap" MaxHeight="42" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="15" ToolTip="{Binding Prompt}" />
+                  <TextBlock Text="{Binding Details}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding More}" Style="{StaticResource Soft}" FontSize="12" Margin="0,2,0,0" />
+                </StackPanel>
+              </DockPanel>
             </DockPanel>
           </Border>
         </DataTemplate></ListBox.ItemTemplate>

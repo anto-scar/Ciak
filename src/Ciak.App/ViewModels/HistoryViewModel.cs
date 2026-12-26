@@ -22,11 +22,13 @@ public sealed class HistoryViewModel : Observable
     public Command Reuse { get; }
     public Command Open { get; }
     public Command OpenFolder { get; }
+    public Command GoGenerate { get; }
 
     public HistoryViewModel(MainViewModel m)
     {
         _m = m;
         Items = [.. _store.Load().Select(e => new HistoryItem(e))];
+        GoGenerate = new(() => _m.Page = 0);
         Open = new(p => { if (p is HistoryItem i) MainViewModel.Shell(i.Entry.File); }, p => p is HistoryItem i && File.Exists(i.Entry.File));
         OpenFolder = new(p => { if (p is HistoryItem i) MainViewModel.ShowInFolder(i.Entry.File); });
         Reuse = new(p =>

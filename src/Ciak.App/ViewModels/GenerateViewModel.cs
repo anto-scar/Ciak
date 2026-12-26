@@ -17,6 +17,9 @@ public sealed class QueueItem(VideoRequest request) : Observable
     public string State { get => _state; set => Set(ref _state, value); }
 }
 
+/// <summary>Una casella del ciak con le impostazioni.</summary>
+public sealed record SlateCell(string Label, string Value);
+
 public sealed class GenerateViewModel : Observable
 {
     private const long OthersLimit = 2L << 30;
@@ -82,12 +85,26 @@ public sealed class GenerateViewModel : Observable
     }
 
     public string Summary => SelectedSet is { } s ? Labels.Summary(VideoRequest.From(_m.Settings, s, "")) : Labels.Summary(_m.Settings);
+    public IReadOnlyList<SlateCell> Slate
+    {
+        get
+        {
+            var s = _m.Settings;
+            var q = SelectedSet is { } set ? VideoRequest.From(s, set, "") : null;
+            int seconds = q is null ? s.DurationSeconds : Math.Min(q.Seconds, Frames.MaxSeconds(q.Set.Recipe));
+            return [new("Quality", s.Quality.Label()), new("Length", $"{seconds} s"), new("Shape", Labels.AspectName(s.Aspect)), new("Rate", q is not null ? $"{q.Plan.Fps} fps" : s.Fps > 0 ? $"{s.Fps} fps" : "auto")];
+        }
+    }
+    public string SlateNote => SelectedSet is { } set && VideoRequest.From(_m.Settings, set, "") is var q ? $"{q.Profile.Width}×{q.Profile.Height} · {q.Plan.TotalFrames} frames" : "";
+    // Il riquadro vuoto ha già le proporzioni del video che si sta per fare.
+    public double FrameWidth => _m.Settings.Aspect switch { Aspect.Orizzontale => 384, Aspect.Verticale => 162, _ => 240 };
+    public double FrameHeight => _m.Settings.Aspect switch { Aspect.Orizzontale => 216, Aspect.Verticale => 288, _ => 240 };
     /// <summary>Avviso per i video lunghi, visibile prima di generare.</summary>
     public string? LengthNotice => SelectedSet is not { } s ? null
         : VideoRequest.From(_m.Settings, s, "").Plan is { IsChained: true } p ? $"The video is made of {p.Segments.Count} parts joined together: after a few parts, colours and subject may change."
         : _m.Settings.DurationSeconds > Frames.MaxSeconds(s.Recipe) ? $"This model can make at most {Frames.MaxSeconds(s.Recipe)} seconds." : null;
 
-    private void RaiseSummary() { Raise(nameof(Summary)); Raise(nameof(LengthNotice)); }
+    private void RaiseSummary() { foreach (var p in new[] { nameof(Summary), nameof(LengthNotice), nameof(Slate), nameof(SlateNote), nameof(FrameWidth), nameof(FrameHeight) }) Raise(p); }
 
     public void Refresh()
     {
@@ -119,14 +136,15 @@ public sealed class GenerateViewModel : Observable
     private bool _indeterminate;
     public bool IsIndeterminate { get => _indeterminate; private set => Set(ref _indeterminate, value); }
     private BitmapImage? _preview;
-    public BitmapImage? Preview { get => _preview; private set { if (Set(ref _preview, value)) Raise(nameof(ShowPlaceholder)); } }
+    public BitmapImage? Preview { get => _preview; private set { if (Set(ref _preview, value)) { Raise(nameof(ShowPlaceholder)); Raise(nameof(ShowFrame)); } } }
     private string? _result;
-    public string? ResultFile { get => _result; private set { if (Set(ref _result, value)) { Raise(nameof(ResultUri)); Raise(nameof(ShowPlaceholder)); } } }
+    public string? ResultFile { get => _result; private set { if (Set(ref _result, value)) { Raise(nameof(ResultUri)); Raise(nameof(ShowPlaceholder)); Raise(nameof(ShowFrame)); } } }
     /// <summary>Il file da riprodurre: per i WebM è una copia MP4, eliminata al prossimo avvio insieme alla cartella "lavoro".</summary>
     public Uri? ResultUri => _result is null ? null : new Uri(_playable ?? _result);
     private string? _playable;
     private string _resultText = "";
     public string ResultText { get => _resultText; private set => Set(ref _resultText, value); }
+    public bool ShowFrame => ResultFile is null && Preview is null;
     public bool ShowPlaceholder => !IsWorking && ResultFile is null && Preview is null;
     private string? _error;
     public string? Error { get => _error; private set => Set(ref _error, value); }

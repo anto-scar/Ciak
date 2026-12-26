@@ -6,16 +6,16 @@
           <Button DockPanel.Dock="Right" Content="Hide" Command="{Binding DataContext.Hide, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" VerticalAlignment="Top" Margin="12,0,0,0" ToolTip="Removes this model from the lists. You can show it again later." />
           <StackPanel>
             <WrapPanel>
-              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,10,0" />
+              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center" />
               <TextBlock Text="New, not tried yet" Visibility="{Binding IsNew, Converter={StaticResource ShowIf}}" Foreground="{DynamicResource SystemFillColorCautionBrush}" FontWeight="SemiBold" />
             </WrapPanel>
-            <TextBlock x:Name="St" Text="{Binding Status}" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
-            <TextBlock Text="{Binding Description}" Style="{StaticResource Soft}" FontSize="12" Margin="0,4,0,0" Visibility="{Binding Description, Converter={StaticResource ShowIf}}" />
+            <DockPanel Margin="0,6,0,0"><Ellipse x:Name="Dot" Width="8" Height="8" VerticalAlignment="Top" Margin="0,6,8,0" Fill="{DynamicResource SystemFillColorCautionBrush}" /><TextBlock x:Name="St" Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}" /></DockPanel>
+            <TextBlock Text="{Binding Description}" Style="{StaticResource Soft}" FontSize="12" Margin="0,6,0,0" Visibility="{Binding Description, Converter={StaticResource ShowIf}}" />
             <Button Style="{StaticResource Link}" Content="{Binding Url}" FontSize="12" Command="{Binding DataContext.OpenUrl, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Url}" Margin="0,4,0,0" Visibility="{Binding Url, Converter={StaticResource ShowIf}}" />
           </StackPanel>
         </DockPanel>
       </Border>
-      <DataTemplate.Triggers><DataTrigger Binding="{Binding IsReady}" Value="True"><Setter TargetName="St" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" /></DataTrigger></DataTemplate.Triggers>
+      <DataTemplate.Triggers><DataTrigger Binding="{Binding IsReady}" Value="True"><Setter TargetName="St" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" /><Setter TargetName="Dot" Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" /></DataTrigger></DataTemplate.Triggers>
     </DataTemplate>
   </UserControl.Resources>
   <DockPanel>
@@ -26,10 +26,10 @@
       </DockPanel>
     </Border>
     <DockPanel DockPanel.Dock="Top">
-      <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top"><Button Content="Add files" Command="{Binding AddFiles}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" /><Button Content="Refresh list" Command="{Binding Refresh_}" Margin="0,0,14,0" /></WrapPanel>
+      <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top"><Button Content="Add files" Tag="&#xE710;" ContentTemplate="{StaticResource WithIcon}" Command="{Binding AddFiles}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" /><Button Content="Refresh list" Tag="&#xE72C;" ContentTemplate="{StaticResource WithIcon}" Command="{Binding Refresh_}" Margin="0,0,14,0" /></WrapPanel>
       <TextBlock Text="Models" Style="{StaticResource Title}" />
     </DockPanel>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,14,0">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,14,0" Focusable="False">
       <StackPanel>
         <TextBlock Text="A video model is made of several files that must match: diffusion model, text encoder and VAE. You can also drag .gguf and .safetensors files here." Style="{StaticResource Soft}" Margin="0,0,0,12" />
         <Border Style="{StaticResource Warn}" Visibility="{Binding NeedsRecommended, Converter={StaticResource ShowIf}}" Padding="16,12">
@@ -49,9 +49,9 @@
         <ItemsControl ItemsSource="{Binding Mine}" ItemTemplate="{StaticResource SetCard}" Focusable="False" />
         <TextBlock Text="Files" Style="{StaticResource Head}" />
         <TextBlock Text="No files yet. Download the recommended set or add your own." Style="{StaticResource Soft}" Visibility="{Binding HasFiles, Converter={StaticResource HideIf}}" />
-        <ItemsControl ItemsSource="{Binding Files}" Focusable="False">
+        <Border Style="{StaticResource Card}" Padding="0" Visibility="{Binding HasFiles, Converter={StaticResource ShowIf}}"><ItemsControl ItemsSource="{Binding Files}" Focusable="False">
           <ItemsControl.ItemTemplate><DataTemplate>
-            <Border Style="{StaticResource Card}" Padding="16,10">
+            <Border x:Name="Riga" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="18,12">
               <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                   <CheckBox Content="Fast model" IsChecked="{Binding IsFast, Mode=TwoWay}" Visibility="{Binding CanBeFast, Converter={StaticResource ShowIf}}" Margin="0,0,12,0" ToolTip="Turn this on for FastWan and other distilled versions. If it is set wrong, the video comes out ruined." />
@@ -61,13 +61,13 @@
                 <StackPanel>
                   <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                   <TextBlock Text="{Binding Info}" Style="{StaticResource Soft}" FontSize="12" />
-                  <TextBlock x:Name="De" Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                  <TextBlock x:Name="De" Text="{Binding Detail}" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
                 </StackPanel>
               </DockPanel>
             </Border>
-            <DataTemplate.Triggers><DataTrigger Binding="{Binding IsOk}" Value="True"><Setter TargetName="De" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" /></DataTrigger></DataTemplate.Triggers>
+            <DataTemplate.Triggers><DataTrigger Binding="{Binding IsOk}" Value="True"><Setter TargetName="De" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" /></DataTrigger><DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}"><Setter TargetName="Riga" Property="BorderThickness" Value="0" /></DataTrigger></DataTemplate.Triggers>
           </DataTemplate></ItemsControl.ItemTemplate>
-        </ItemsControl>
+        </ItemsControl></Border>
         <Expander Header="{Binding OthersTitle, Mode=OneWay}" Margin="0,16,0,0">
           <StackPanel Margin="0,8,0,0">
             <TextBlock Text="With 8 GB of VRAM, large models (LTX, MiniMax-H3, Wan A14B) are processed in pieces between RAM and the graphics card: they may work, but slowly." Style="{StaticResource Soft}" Margin="0,0,0,8" />

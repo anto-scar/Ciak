@@ -7,7 +7,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <Product>Ciak</Product>
     <NeutralLanguage>en</NeutralLanguage>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

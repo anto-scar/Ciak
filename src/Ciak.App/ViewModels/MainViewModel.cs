@@ -5,6 +5,8 @@ using Ciak.Core;
 
 namespace Ciak.App.ViewModels;
 
+public sealed record NavItem(int Page, string Text, string Icon);
+
 /// <summary>Stato comune alle quattro schermate: impostazioni, motore, ricette, file e set.</summary>
 public sealed class MainViewModel : Observable, IAsyncDisposable
 {
@@ -31,13 +33,17 @@ public sealed class MainViewModel : Observable, IAsyncDisposable
 
     private int _page;
     public int Page { get => _page; set { if (Set(ref _page, value)) Raise(nameof(PageContent)); } }
+    /// <summary>L'ordine del menu; i numeri sono quelli di <see cref="PageContent"/>.</summary>
+    public IReadOnlyList<NavItem> Pages { get; } = [new(0, "Generate", "\uE768"), new(3, "History", "\uE81C"), new(1, "Models", "\uE7B8"), new(2, "Settings", "\uE713")];
     public object PageContent => Page switch { 1 => Models, 2 => SettingsPage, 3 => History, _ => Generate };
     public string AppName => AppInfo.Name;
 
     private string _engineStatus = "Starting the engine...";
-    public string EngineStatus { get => _engineStatus; private set => Set(ref _engineStatus, value); }
+    public string EngineStatus { get => _engineStatus; private set { if (Set(ref _engineStatus, value)) { Raise(nameof(EngineReady)); Raise(nameof(EngineLost)); } } }
+    public bool EngineReady { get; private set; }
+    public bool EngineLost => EngineError is not null;
     private string? _engineError;
-    public string? EngineError { get => _engineError; private set => Set(ref _engineError, value); }
+    public string? EngineError { get => _engineError; private set { if (Set(ref _engineError, value)) Raise(nameof(EngineLost)); } }
     public Command RetryEngine { get; }
     public Command OpenLog { get; }
 
@@ -74,6 +80,7 @@ public sealed class MainViewModel : Observable, IAsyncDisposable
         try
         {
             EngineError = null;
+            EngineReady = false;
             EngineStatus = "Starting the engine...";
             if (Devices.Count == 0) Devices = await Task.Run(() => GpuDevices.ListAsync());
             var gpu = GpuDevices.Choose(Devices, Settings.GpuName);
@@ -89,6 +96,7 @@ public sealed class MainViewModel : Observable, IAsyncDisposable
             var fresh = Settings.KnownRecipes.Count == 0 ? [] : video.Where(r => !Settings.KnownRecipes.Contains(r.Id)).ToList();
             if (Settings.KnownRecipes.Count == 0 || fresh.Count > 0) { foreach (var r in video) Settings.KnownRecipes.Add(r.Id); Save(); }
 
+            EngineReady = true;
             EngineStatus = $"Engine ready · {gpu?.Name}";
             Rebuild();
             if (errors.Count > 0) await TellAsync("Recipes with errors", string.Join("\n", errors.Select(e => $"{Path.GetFileName(e.File)}: {e.Message}")));

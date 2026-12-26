@@ -1,5 +1,5 @@
 ; Programma di installazione di Ciak (Inno Setup 6). Istruzioni in README.md.
-#define Ver "1.0.1"
+#define Ver "1.1.0"
 
 [Setup]
 AppId={{6F0C1B0E-6B0C-4B7E-9E57-3C1A5D2F7A41}
@@ -21,6 +21,7 @@ MinVersion=10.0.17763
 ; Lo stesso mutex che Ciak usa per non aprirsi due volte.
 AppMutex=Ciak.unica
 WizardStyle=modern
+SetupIconFile=..\src\Ciak.App\Assets\Ciak.ico
 OutputDir=output
 OutputBaseFilename=Ciak-Setup-{#Ver}
 ; ffmpeg.exe e ffprobe.exe sono quasi uguali: con un dizionario più grande di uno di loro il secondo non pesa quasi nulla.

@@ -97,6 +97,14 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 - **Stima** (`TimeEstimator`): dal primo passo completato. Il primo comprende il caricamento, quindi la stima iniziale è alta (6 min 44 s, poi 3 min 31 s al passo dopo). Oltre 10 minuti compare un avviso, che sparisce se la stima scende.
 - MiniMax H3 sulla scheda, Bozza: 1 s di video circa 10 s a passo, 5 s circa 40 s a passo. Annullarlo richiede 10-20 s, perché il motore finisce prima il passo in corso.
 
+## Aspetto (1.1.0, 26/12/2026)
+
+- Logo: un ciak aperto visto di lato che forma una "C". `Assets\logo.svg` e `Ciak.ico` (a 16 e 20 px ha un disegno semplificato); gli stessi tracciati sono in `App.xaml` (`LogoShape`, `LogoPlay`): se cambia uno vanno cambiati tutti.
+- `Theme.cs` mette i colori di Ciak sopra il tema Fluent, che resta chiaro o scuro secondo Windows. Fluent copia l'accento di Windows in decine di colori: vengono cercati per valore e sostituiti. Con il contrasto elevato restano i colori di sistema.
+- Per guardare l'altro tema senza toccare Windows: variabile d'ambiente `CIAK_THEME` = `light` o `dark`.
+- Stili comuni in `App.xaml`: `Card`, `Row` (riga delle impostazioni), `Tile` (scelte affiancate), `WithIcon` (icona in `Tag`, testo in `Content`). Un `ControlTemplate` scritto a mano parte con il testo nero: va impostato `Foreground`.
+- L'ordine del menu è in `MainViewModel.Pages`; il numero di pagina non è la posizione.
+
 ## Setup e GitHub
 
 - Repository pubblico: https://github.com/anto-scar/Ciak. I commit usano l'indirizzo noreply di GitHub (`git config` locale): non rimettere la Gmail.

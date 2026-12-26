@@ -55,6 +55,7 @@ public partial class App : Application
             MessageBox.Show($"An unexpected error occurred:\n\n{x.Exception.Message}\n\nDetails are in {AppInfo.LogDir}.", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
             x.Handled = true;
         };
+        Theme.Start(this);
         MainWindow = new MainWindow();
         MainWindow.Show();
     }
