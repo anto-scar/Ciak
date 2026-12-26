@@ -37,6 +37,21 @@ public class ExtraTest
     }
 
     [Fact]
+    public void Passaggi_mostrati_nella_seconda_parte()
+    {
+        // Sequenza vera del motore: "loading" copre subito il primo passo, i riquadri iniziali leggono il fotogramma di partenza.
+        var t = new StageTracker(3);
+        string Dopo(string stage, int pass, int? n = null, int? di = null) { t.Update(stage, pass, n, di); return new GenProgress(t.Stage, t.Done, t.Total, 2, 2, null, null).Text; }
+        Assert.Equal("Parte 2 di 2: Leggo la descrizione", Dopo("preparing", 0));
+        Assert.Equal("Parte 2 di 2: Riparto dall'ultimo fotogramma", Dopo("tiling", 0, 2, 6));
+        Assert.Equal("Parte 2 di 2: Genero, passo 1 di 3", Dopo("loading", 1, 40, 825));
+        Assert.Equal("Parte 2 di 2: Genero, passo 3 di 3", Dopo("sampling", 1, 2, 3));
+        Assert.Equal("Parte 2 di 2: Genero, passo 3 di 3", Dopo("loading", 1));
+        Assert.Equal("Parte 2 di 2: Creo i fotogrammi, riquadro 5 di 6", Dopo("tiling", 1, 4, 6));
+        Assert.Equal("Parte 2 di 2: Salvo il video", Dopo("encoding", 1));
+    }
+
+    [Fact]
     public void Cronologia_salvata_e_riletta()
     {
         using var c = new Cartella(); var h = new HistoryStore(c.Path);

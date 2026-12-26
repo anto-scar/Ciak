@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Ciak.Core;
 
-public enum GenStage { Avvio, Testo, Modello, Fotogrammi, Salvataggio }
+public enum GenStage { Avvio, Testo, Raccordo, Modello, Fotogrammi, Salvataggio }
 
 /// <param name="Notice">Spiegazione di un rimedio in corso, se c'è.</param>
 public sealed record GenProgress(GenStage Stage, int? Done, int? Total, int Segment, int Segments, byte[]? Preview, string? Notice)
@@ -13,10 +13,38 @@ public sealed record GenProgress(GenStage Stage, int? Done, int? Total, int Segm
     {
         GenStage.Avvio => "Preparo il motore",
         GenStage.Testo => "Leggo la descrizione",
+        GenStage.Raccordo => "Riparto dall'ultimo fotogramma",
         GenStage.Modello => Total > 0 ? $"Genero, passo {Math.Min((Done ?? 0) + 1, Total.Value)} di {Total}" : "Genero",
         GenStage.Fotogrammi => Total > 0 ? $"Creo i fotogrammi, riquadro {Math.Min((Done ?? 0) + 1, Total.Value)} di {Total}" : "Creo i fotogrammi",
         _ => "Salvo il video"
     };
+}
+
+/// <summary>
+/// Traduce i passaggi del motore in quelli mostrati. "loading" e "preparing" si infilano ovunque e coprono quasi subito
+/// l'inizio del primo passo: per capire se sta già generando conta il numero di passata, che da quel momento è almeno 1.
+/// </summary>
+public sealed class StageTracker(int steps)
+{
+    private int _pass;
+    public GenStage Stage { get; private set; } = GenStage.Testo;
+    public int? Done { get; private set; }
+    public int? Total { get; private set; }
+
+    public void Update(string stage, int pass, int? completed, int? total)
+    {
+        if (pass > _pass) { (Stage, Done, Total) = (GenStage.Modello, 0, _pass == 0 && steps > 0 ? steps : null); _pass = pass; }
+        switch (stage)
+        {
+            case "sampling": (Stage, Done, Total) = (GenStage.Modello, completed, total); break;
+            case "vae_encode": Set(GenStage.Raccordo); break;
+            // Prima della generazione i riquadri servono a leggere il fotogramma di partenza, dopo a creare il video.
+            case "tiling" or "vae_decode" when _pass == 0: Set(GenStage.Raccordo); break;
+            case "tiling" or "vae_decode": (Stage, Done, Total) = (GenStage.Fotogrammi, completed, total); break;
+            case "encoding": Set(GenStage.Salvataggio); break;
+        }
+    }
+    private void Set(GenStage s) => (Stage, Done, Total) = (s, null, null);
 }
 
 /// <summary>Tutte le scelte per un video, fissate quando entra in coda.</summary>
@@ -131,7 +159,7 @@ public sealed class VideoGenerator(EngineServer server, Settings settings, Actio
             var client = await ConnectAsync(remedies, ct);
             long mark = server.LogMark;
             var body = EngineClient.BuildBody(clip, await client.FilesAsync(ct), remedies);
-            var run = await RunJobAsync(client, body, seg, segs, notice, progress, ct);
+            var run = await RunJobAsync(client, body, clip.Profile.Sample.Steps ?? clip.Recipe.Defaults.Steps ?? 0, seg, segs, notice, progress, ct);
 
             Symptom symptom;
             string detail = "";
@@ -176,11 +204,11 @@ public sealed class VideoGenerator(EngineServer server, Settings settings, Actio
 
     private sealed record JobRun(Job? Job, bool ServerDied, string? LastStage);
 
-    private async Task<JobRun> RunJobAsync(EngineClient client, System.Text.Json.Nodes.JsonObject body, int seg, int segs, string? notice, IProgress<GenProgress>? progress, CancellationToken ct)
+    private async Task<JobRun> RunJobAsync(EngineClient client, System.Text.Json.Nodes.JsonObject body, int steps, int seg, int segs, string? notice, IProgress<GenProgress>? progress, CancellationToken ct)
     {
         var id = await client.SubmitAsync(body, ct);
         string? last = null;
-        var stage = GenStage.Testo;
+        var track = new StageTracker(steps);
         int previewStep = -1, misses = 0;
         Stopwatch? cancelling = null;
         while (true)
@@ -217,18 +245,10 @@ public sealed class VideoGenerator(EngineServer server, Settings settings, Actio
             if (job.Progress is { } p)
             {
                 if (p.Stage is not ("" or "queued" or "waiting" or "preparing" or "loading")) last = p.Stage;
-                // "loading" e "preparing" si ripetono tra un passaggio e l'altro: non fanno tornare indietro.
-                stage = p.Stage switch
-                {
-                    "sampling" => GenStage.Modello,
-                    "tiling" or "vae_decode" => GenStage.Fotogrammi,
-                    "encoding" => GenStage.Salvataggio,
-                    _ => stage
-                };
-                bool counted = p.Stage is "sampling" or "tiling" or "vae_decode";
+                track.Update(p.Stage, p.Pass, p.Completed, p.Total);
                 byte[]? png = null;
                 if (job.Preview is { Data: { Length: > 0 } d } v && v.Pass * 10000 + v.Step != previewStep) { previewStep = v.Pass * 10000 + v.Step; png = Convert.FromBase64String(d); }
-                progress?.Report(new(stage, counted ? p.Completed : null, counted ? p.Total : null, seg, segs, png, notice));
+                progress?.Report(new(track.Stage, track.Done, track.Total, seg, segs, png, notice));
             }
             try { await Task.Delay(400, ct); } catch (OperationCanceledException) { }
         }

@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <InvariantGlobalization>false</InvariantGlobalization>
     <NeutralLanguage>it-IT</NeutralLanguage>
     <SatelliteResourceLanguages>it;en</SatelliteResourceLanguages>

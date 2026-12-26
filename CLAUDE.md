@@ -7,7 +7,8 @@ La specifica completa è in `Ciak-PROMPT.md`: rileggerla prima di cambiare fase.
 - Fase 0 (ambiente): chiusa il 26/12/2026, elenco dei download approvato dall'utente.
 - Fase 1 (motore senza app): chiusa il 26/12/2026, misure in `MISURE.md`. 832x480 e 1280x704 corretti.
 - Fase 2 (nucleo): chiusa il 26/12/2026. Test e selftest riusciti.
-- Fase 3 (interfaccia): chiusa il 26/12/2026, schermate guardate con l'app aperta. Fase 4 in corso, fase 5 da fare.
+- Fase 3 (interfaccia): chiusa il 26/12/2026, schermate guardate con l'app aperta.
+- Fase 4 (video lunghi, coda, cronologia): chiusa il 26/12/2026. Fase 5 (exe unico e nove verifiche): in corso.
 
 ## Comandi
 
@@ -79,3 +80,5 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 - La lingua (`it-IT`) va impostata nel costruttore di `App`: dentro `OnStartup`, che è `async`, si perde.
 - La somma di "GPU Process Memory" supera l'uso reale della scheda (superfici condivise contate più volte): `GpuUsage.OthersThan` la limita al totale.
 - I comandi WPF non si riabilitano da soli dopo un lavoro in background: serve `CommandManager.InvalidateRequerySuggested()`.
+- `progress.pass` vale 0 finché il campionamento non è iniziato: `StageTracker` lo usa per riconoscere il passo 1 (coperto subito da `loading`) e per distinguere i riquadri che leggono il fotogramma di partenza da quelli del video.
+- Prova dall'interfaccia: 10 s in Bozza = 121 + 121 fotogrammi uniti in 241, 10,04 s, fatto in 4 min 22 s, giunzione continua. Annullamento durante la generazione: 0,8 s, senza riavviare il motore.

@@ -12,6 +12,8 @@ public sealed class JobProgress
 {
     public string Stage { get; set; } = "";
     public string Detail { get; set; } = "";
+    /// <summary>Zero finché il campionamento non è iniziato.</summary>
+    public int Pass { get; set; }
     public int? Completed { get; set; }
     public int? Total { get; set; }
 }
