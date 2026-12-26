@@ -12,6 +12,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // Con lo schermo al 150% lo spazio può essere meno della dimensione prevista.
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width * 0.96);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height * 0.96);
         DataContext = _vm;
         Loaded += async (_, _) => await _vm.StartAsync();
         // Con una domanda aperta il resto della finestra non risponde, nemmeno da tastiera.

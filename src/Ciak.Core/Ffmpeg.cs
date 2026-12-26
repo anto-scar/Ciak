@@ -40,6 +40,10 @@ public static class Ffmpeg
     public static Task ThumbnailAsync(string file, string jpg, CancellationToken ct = default) =>
         Run(["-i", file, "-vf", "thumbnail=24,scale=320:320:force_original_aspect_ratio=decrease", "-frames:v", "1", "-q:v", "4", jpg], ct);
 
+    /// <summary>Copia MP4 solo per la riproduzione nell'app: Windows non legge i WebM.</summary>
+    public static Task PlayableAsync(string file, string mp4, CancellationToken ct = default) =>
+        Run(["-i", file, "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", mp4], ct);
+
     /// <summary>Vero se tutti i fotogrammi sono di un solo colore, nero o bianco.</summary>
     public static async Task<bool> IsBlankAsync(string file, CancellationToken ct = default)
     {

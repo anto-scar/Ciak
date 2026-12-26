@@ -8,7 +8,7 @@ La specifica completa è in `Ciak-PROMPT.md`: rileggerla prima di cambiare fase.
 - Fase 1 (motore senza app): chiusa il 26/12/2026, misure in `MISURE.md`. 832x480 e 1280x704 corretti.
 - Fase 2 (nucleo): chiusa il 26/12/2026. Test e selftest riusciti.
 - Fase 3 (interfaccia): chiusa il 26/12/2026, schermate guardate con l'app aperta.
-- Fase 4 (video lunghi, coda, cronologia): chiusa il 26/12/2026. Fase 5 (exe unico e nove verifiche): in corso.
+- Fase 4 (video lunghi, coda, cronologia): chiusa il 26/12/2026. Fase 5 (exe unico): chiusa il 26/12/2026, nove verifiche del punto 9 riuscite con `dist\Ciak.exe`.
 
 ## Comandi
 
@@ -82,3 +82,14 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 - I comandi WPF non si riabilitano da soli dopo un lavoro in background: serve `CommandManager.InvalidateRequerySuggested()`.
 - `progress.pass` vale 0 finché il campionamento non è iniziato: `StageTracker` lo usa per riconoscere il passo 1 (coperto subito da `loading`) e per distinguere i riquadri che leggono il fotogramma di partenza da quelli del video.
 - Prova dall'interfaccia: 10 s in Bozza = 121 + 121 fotogrammi uniti in 241, 10,04 s, fatto in 4 min 22 s, giunzione continua. Annullamento durante la generazione: 0,8 s, senza riavviare il motore.
+- Un `ComboBox` azzera `SelectedItem` quando l'elenco viene ricostruito: `SelectedSet` ignora il null finché ci sono set pronti.
+- Il motore acceso tiene i pesi in RAM (12,7 GB con FastWan): l'avviso "Poca RAM" li conta come disponibili (`FreeRamWith`).
+- Le cartelle in `%LOCALAPPDATA%` create dalle prove lanciate da Claude sono una copia privata dell'app Claude: aprendo `dist\Ciak.exe` da Esplora file si parte con impostazioni e cronologia vuote.
+- `MediaElement` non riproduce i WebM (il motore li crea in VP8): l'app riproduce una copia MP4 in `%LOCALAPPDATA%\Ciak\lavoro`, svuotata a ogni avvio.
+
+## Non provato davvero
+
+- Aggiornamento del motore da GitHub: solo test automatici con pacchetti finti (la versione non va cambiata senza l'utente).
+- Trascinamento dei file nella pagina Modelli: usa la stessa importazione di "Aggiungi file", provata con un file vero.
+- Qualità "Massima" (modello base non scaricato), modelli diversi da Wan 2.2 5B, rimedi del punto 7 sulla scheda (solo test automatici).
+- `Ciak.exe` su un PC senza .NET.

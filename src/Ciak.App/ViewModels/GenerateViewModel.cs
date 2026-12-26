@@ -72,6 +72,8 @@ public sealed class GenerateViewModel : Observable
         get => _set;
         set
         {
+            // Quando l'elenco viene ricostruito la casella azzera la scelta da sola: non è una decisione dell'utente.
+            if (value is null && HasSets) return;
             if (!Set(ref _set, value) || value is null) return;
             if (_m.Settings.LastSetKey != value.Key) { _m.Settings.LastSetKey = value.Key; _m.Save(); }
             RaiseSummary();
@@ -120,7 +122,9 @@ public sealed class GenerateViewModel : Observable
     public BitmapImage? Preview { get => _preview; private set { if (Set(ref _preview, value)) Raise(nameof(ShowPlaceholder)); } }
     private string? _result;
     public string? ResultFile { get => _result; private set { if (Set(ref _result, value)) { Raise(nameof(ResultUri)); Raise(nameof(ShowPlaceholder)); } } }
-    public Uri? ResultUri => _result is null ? null : new Uri(_result);
+    /// <summary>Il file da riprodurre: per i WebM è una copia MP4, eliminata al prossimo avvio insieme alla cartella "lavoro".</summary>
+    public Uri? ResultUri => _result is null ? null : new Uri(_playable ?? _result);
+    private string? _playable;
     private string _resultText = "";
     public string ResultText { get => _resultText; private set => Set(ref _resultText, value); }
     public bool ShowPlaceholder => !IsWorking && ResultFile is null && Preview is null;
@@ -187,7 +191,7 @@ public sealed class GenerateViewModel : Observable
             var list = string.Join("\n", top.Select(p => $"• {Labels.Program(p.Key)}: {Labels.Gb(p.Bytes)}"));
             if (await _m.AskAsync("La memoria della scheda è occupata", $"Altri programmi usano {Labels.Gb(others)} di VRAM:\n\n{list}\n\nSe hai un modello caricato in LM Studio, scaricalo prima di continuare. Altrimenti la generazione può essere molto lenta o fallire.", "Genera comunque", "Annulla") != 0) return false;
         }
-        long need = q.Set.TotalBytes(q.Quality), free = SystemMemory.FreeRam();
+        long need = q.Set.TotalBytes(q.Quality), free = SystemMemory.FreeRamWith(_m.Server.ProcessId);
         if (!_m.Server.IsRunning || q.Set.Key != _lastKey)
             if (need > free && await _m.AskAsync("Poca RAM libera", $"I file di questo modello pesano {Labels.Gb(need)}, ma la RAM libera è {Labels.Gb(free)}. Può funzionare, ma lentamente. Chiudere altri programmi aiuta.", "Genera comunque", "Annulla") != 0) return false;
         return true;
@@ -231,6 +235,7 @@ public sealed class GenerateViewModel : Observable
             _lastKey = q.Set.Key;
             ResultText = $"{Labels.Summary(q)} · seme {q.Seed} · fatto in {Labels.Time(v.Elapsed)}";
             Preview = null;
+            _playable = await PlayableAsync(v.File);
             ResultFile = v.File;
             await _m.History.AddAsync(q, v);
             if (wasUntried) _m.Rebuild();
@@ -268,6 +273,20 @@ public sealed class GenerateViewModel : Observable
             _cts = null;
             (IsCancelling, Notice, StageText, TimeText) = (false, null, "", "");
         }
+    }
+
+    private static async Task<string?> PlayableAsync(string file)
+    {
+        if (!file.EndsWith(".webm", StringComparison.OrdinalIgnoreCase)) return null;
+        try
+        {
+            var dir = Directory.CreateDirectory(Path.Combine(AppInfo.DataDir, "lavoro")).FullName;
+            var mp4 = Path.Combine(dir, $"riproduzione-{Guid.NewGuid():N}.mp4");
+            await Task.Run(() => Ffmpeg.PlayableAsync(file, mp4));
+            return mp4;
+        }
+        // Se non riesce resta il pulsante per aprirlo con un altro programma.
+        catch (Exception e) when (e is CiakException or IOException or UnauthorizedAccessException) { return null; }
     }
 
     private void Fail(string text) { Preview = null; Error = text; _m.Server.Note("mostrato all'utente: " + text); }

@@ -127,6 +127,15 @@ public static partial class SystemMemory
     private struct Status { public uint Length, Load; public ulong TotalPhys, AvailPhys, TotalPage, AvailPage, TotalVirtual, AvailVirtual, AvailExt; }
     [LibraryImport("kernel32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static unsafe partial bool GlobalMemoryStatusEx(Status* s);
 
+    /// <summary>RAM libera, contando anche quella del motore: quando cambia modello libera i file che non servono più.</summary>
+    public static long FreeRamWith(int? enginePid)
+    {
+        long engine = 0;
+        try { if (enginePid is { } id) { using var p = Process.GetProcessById(id); engine = p.WorkingSet64; } }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        return FreeRam() is var f && f == long.MaxValue ? f : f + engine;
+    }
+
     public static unsafe long FreeRam()
     {
         var s = new Status { Length = (uint)sizeof(Status) };
