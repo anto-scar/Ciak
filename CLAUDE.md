@@ -89,6 +89,14 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 - Le cartelle in `%LOCALAPPDATA%` create dalle prove lanciate da Claude sono una copia privata dell'app Claude: aprendo `dist\Ciak.exe` da Esplora file si parte con impostazioni e cronologia vuote.
 - `MediaElement` non riproduce i WebM (il motore li crea in VP8): l'app riproduce una copia MP4 in `%LOCALAPPDATA%\Ciak\lavoro`, svuotata a ogni avvio.
 
+## Versione 1.0.1 (26/12/2026)
+
+- **Valori avanzati per modello**: `Settings.AdvancedByModel`, chiave `ModelSet.OptionsKey` (ricetta e file di diffusione, quindi FastWan e il modello base sono separati). Leggerli con `AdvancedFor` e scriverli con `SetAdvanced`. `Settings.Advanced` serve solo a leggere i file della 1.0.0: `MigrateAdvanced` lo assegna all'ultimo modello usato e poi lo svuota.
+- **MiniMax H3** riconosciuto dall'intestazione (`ModelInspector.ClassifyH3`). FL2VA e Ref2VA hanno intestazioni identiche: li distingue solo il nome del file, quindi un Ref2VA rinominato passa per FL2VA e il testo mostrato lo dice.
+- P-H3 per immagini ha `adaln_t_table` 4097×16 invece di 1025×8, e il suo VAE ha l'uscita da 768 invece di 3072.
+- **Stima** (`TimeEstimator`): dal primo passo completato. Il primo comprende il caricamento, quindi la stima iniziale è alta (6 min 44 s, poi 3 min 31 s al passo dopo). Oltre 10 minuti compare un avviso, che sparisce se la stima scende.
+- MiniMax H3 sulla scheda, Bozza: 1 s di video circa 10 s a passo, 5 s circa 40 s a passo. Annullarlo richiede 10-20 s, perché il motore finisce prima il passo in corso.
+
 ## Setup e GitHub
 
 - Repository pubblico: https://github.com/anto-scar/Ciak. I commit usano l'indirizzo noreply di GitHub (`git config` locale): non rimettere la Gmail.

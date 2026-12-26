@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Ciak.Core;
 
-public enum FileKind { NonRiconosciuto, Wan5B, WanT2V, WanI2V, WanS2V, WanVace, VaeWan22, VaeWan21, Umt5, T5Xxl, ModelloDiTesto, Lora, Rovinato }
+public enum FileKind { NonRiconosciuto, Wan5B, WanT2V, WanI2V, WanS2V, WanVace, VaeWan22, VaeWan21, Umt5, T5Xxl, H3, H3HyperFlow, H3NonUsabile, H3Testo, H3Vae, H3VaeAudio, ModelloDiTesto, Lora, Rovinato }
 
 public sealed record TensorInfo(string Name, long[] Dims)
 {
@@ -31,7 +31,7 @@ public static class ModelInspector
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16);
             var h = path.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) ? ReadGguf(fs) : ReadSafetensors(fs);
-            return Classify(h);
+            return Classify(h, Path.GetFileName(path));
         }
         catch (Exception e) when (e is InvalidDataException or EndOfStreamException or JsonException or OverflowException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
@@ -39,13 +39,45 @@ public static class ModelInspector
         }
     }
 
-    public static Inspection Classify(ModelHeader h)
+    /// <summary>
+    /// Famiglia MiniMax H3. FL2VA (parte dal testo) e Ref2VA (vuole immagini di riferimento) hanno le stesse identiche intestazioni:
+    /// le distingue solo il nome del file. Un file diviso in parti non ha tutti i pezzi cercati e resta non riconosciuto.
+    /// </summary>
+    private static Inspection? ClassifyH3(ModelHeader h, string name)
+    {
+        if (h.Has("video_patch_proj.weight") && h.Has("condition_proj.weight") && h.Has("final_layer.video_out.weight") && h.Has("blocks.0.attn.qkv_proj.weight"))
+        {
+            // Il modello per immagini di P-H3 ha una tabella 4097×16, quello per i video 1025×8.
+            if (!h.Has("audio_patch_proj.weight") || h.Find("adaln_t_table") is { Elements: 4097 * 16 })
+                return new(FileKind.H3NonUsabile, "MiniMax H3 image model: it makes still pictures, so it can't be used here.");
+            if (name.Contains("ref2v", StringComparison.OrdinalIgnoreCase))
+                return new(FileKind.H3NonUsabile, "MiniMax H3 Ref2VA: it needs reference images, so it can't be used here. The version for text is FL2VA.");
+            return h.Has("hyperflow_gate") ? new(FileKind.H3HyperFlow, "HyperFlow H3 Flash.")
+                : new(FileKind.H3, name.Contains("fl2v", StringComparison.OrdinalIgnoreCase) ? "MiniMax H3 FL2VA." : "MiniMax H3. If its download page says Ref2VA, it needs reference images and won't work properly here.");
+        }
+        if (h.Has("decoder.x_embedder.weight") && h.Has("decoder.register_tokens") && h.Find("decoder.proj_out.bias") is { } proj)
+            return proj.Elements == 3072 ? new(FileKind.H3Vae, "MiniMax H3 video VAE.")
+                : new(FileKind.H3NonUsabile, "VAE for the MiniMax H3 image models: it doesn't work with videos.");
+        if (h.Has("dec_in_proj.weight") && h.Has("logs_proj.weight") && h.Has("pre_block.attn.qkv.weight"))
+            return new(FileKind.H3VaeAudio, "MiniMax H3 audio VAE: optional, it adds sound to the videos.");
+        if (h.Has("text_connector.proj.weight") && h.Has("text_connector.sink_embedding") && h.Tensors.Any(t => t.Name.EndsWith("layers.0.self_attn.q_proj.weight", StringComparison.Ordinal)))
+            return new(FileKind.H3Testo, "Text encoder for MiniMax H3 (small version, Qwen3-VL 4B).");
+        // La versione grande è un Qwen3-VL 32B fermato a 50 strati e senza normalizzazione finale: quelli completi restano modelli di testo.
+        if (h.Find("model.embed_tokens.weight") is { Elements: 151936L * 5120 } && h.Has("visual.pos_embed.weight") && h.Has("model.layers.49.input_layernorm.weight")
+            && !h.Has("model.layers.50.input_layernorm.weight") && !h.Has("model.norm.weight"))
+            return new(FileKind.H3Testo, "Text encoder for MiniMax H3 (large version, Qwen3-VL 32B).");
+        return null;
+    }
+
+    public static Inspection Classify(ModelHeader h, string name = "")
     {
         var arch = h.Architecture?.ToLowerInvariant();
         bool isT5Arch = arch is null or "t5" or "t5encoder" or "umt5";
 
         if (h.Tensors.Count > 0 && h.Tensors.All(t => t.Name.Contains("lora", StringComparison.OrdinalIgnoreCase) || t.Name.EndsWith(".alpha") || t.Name.Contains(".diff")))
             return new(FileKind.Lora, "This is a LoRA, an add-on for another model. This version doesn't use them.");
+
+        if (ClassifyH3(h, name) is { } h3) return h3;
 
         if (h.Find("patch_embedding.weight") is { } patch && h.Has("blocks.0.self_attn.q.weight"))
         {

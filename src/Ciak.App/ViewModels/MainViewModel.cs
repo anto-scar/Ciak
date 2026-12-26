@@ -108,6 +108,7 @@ public sealed class MainViewModel : Observable, IAsyncDisposable
     public void Rebuild()
     {
         Sets = ModelLibrary.BuildSets(Recipes, Files, Settings);
+        if (Settings.MigrateAdvanced(Sets)) Save();
         Generate.Refresh();
         Models.Refresh();
         SettingsPage.Refresh();

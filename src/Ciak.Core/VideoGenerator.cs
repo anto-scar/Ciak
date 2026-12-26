@@ -54,7 +54,7 @@ public sealed record VideoRequest(
 {
     public static VideoRequest From(Settings s, ModelSet set, string prompt, long? seed = null) =>
         new(set, prompt.Trim(), s.NegativePrompt, s.Quality, s.Aspect, s.DurationSeconds, s.Fps,
-            seed ?? (s.FixedSeed ? s.Seed : NewSeed()), s.Advanced.Clone(), s.FileFormat, s.VideoDir);
+            seed ?? (s.FixedSeed ? s.Seed : NewSeed()), s.AdvancedFor(set, s.Quality), s.FileFormat, s.VideoDir);
 
     public static long NewSeed() => Random.Shared.NextInt64(0, int.MaxValue);
 
@@ -63,7 +63,7 @@ public sealed record VideoRequest(
     /// <summary>Chiave dei tempi misurati: stesso modello, risoluzione, fotogrammi e passi.</summary>
     public string TimingKey { get { var p = Profile; return $"{ModelKey}|{p.Width}x{p.Height}|{Plan.TotalFrames}|{p.Sample.Steps}|{p.Sample.Cfg}"; } }
     public string RemedyKey { get { var p = Profile; return $"{ModelKey}|{p.Width}x{p.Height}"; } }
-    private string ModelKey => $"{Set.Recipe.Id}|{Set.DiffusionFor(Quality)?.Name}";
+    private string ModelKey => Set.OptionsKey(Quality);
 }
 
 public sealed record VideoOutcome(string File, VideoInfo Info, TimeSpan Elapsed);

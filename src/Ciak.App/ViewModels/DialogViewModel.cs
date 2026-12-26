@@ -15,7 +15,7 @@ public sealed class DialogViewModel : Observable
     public IReadOnlyList<Recipe> Recipes { get; init; } = [];
     public bool AsksSlot => Recipes.Count > 0;
     private Recipe? _recipe;
-    public Recipe? Recipe { get => _recipe; set { if (Set(ref _recipe, value)) { Raise(nameof(Slots)); Slot = Slots.FirstOrDefault(); } } }
+    public Recipe? Recipe { get => _recipe; set { if (Set(ref _recipe, value)) { Raise(nameof(Slots)); Slot = Slots.Count == 1 ? Slots[0] : null; } } }
     public Func<Recipe, IEnumerable<RecipeSlot>> SlotFilter { get; init; } = r => r.Slots;
     public IReadOnlyList<RecipeSlot> Slots => _recipe is null ? [] : [.. SlotFilter(_recipe)];
     private RecipeSlot? _slot;
@@ -25,7 +25,7 @@ public sealed class DialogViewModel : Observable
     {
         Title = title;
         Text = text;
-        Buttons = [.. buttons.Select((b, i) => new DialogButton(b, i == 0, i == buttons.Length - 1, new Command(() => _done.TrySetResult(i))))];
+        Buttons = [.. buttons.Select((b, i) => new DialogButton(b, i == 0, i == buttons.Length - 1, new Command(() => _done.TrySetResult(i), () => i != 0 || !AsksSlot || Slot is not null)))];
     }
     public void Close() => _done.TrySetResult(-1);
 }

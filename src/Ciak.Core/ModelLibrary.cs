@@ -1,6 +1,6 @@
 namespace Ciak.Core;
 
-public enum ModelFamily { Sconosciuta, Wan22_5B, WanT2V, WanVace }
+public enum ModelFamily { Sconosciuta, Wan22_5B, WanT2V, WanVace, MiniMaxH3, HyperFlowH3 }
 
 public static class ModelFamilies
 {
@@ -10,6 +10,8 @@ public static class ModelFamilies
         "wan22-ti2v-5b" => ModelFamily.Wan22_5B,
         "wan22-t2v" or "wan21-t2v" => ModelFamily.WanT2V,
         "wan21-vace" => ModelFamily.WanVace,
+        "minimax-h3-fl2va" => ModelFamily.MiniMaxH3,
+        "hyperflow-h3-flash-fl2va" => ModelFamily.HyperFlowH3,
         _ when RecipeGroups.GroupOf(r.Id) != RecipeGroup.Nuova => ModelFamily.Sconosciuta,
         _ when r.ModelUrl?.Contains("Wan2.2-TI2V-5B", StringComparison.OrdinalIgnoreCase) == true => ModelFamily.Wan22_5B,
         _ when r.ModelUrl is { } u && u.Contains("/Wan2.", StringComparison.OrdinalIgnoreCase) && u.Contains("T2V", StringComparison.OrdinalIgnoreCase) => ModelFamily.WanT2V,
@@ -41,6 +43,8 @@ public sealed class ModelSet
     /// <summary>"Massima" vuole il modello base; le altre qualità la versione veloce, se c'è.</summary>
     public ModelFile? DiffusionFor(Quality q) => !IsBuiltin5B ? Files.GetValueOrDefault("diffusion_model")
         : q == Quality.Massima ? BaseFile : FastFile ?? BaseFile;
+    /// <summary>Ricetta e file di diffusione: FastWan e il modello base hanno la stessa ricetta ma valori diversi.</summary>
+    public string OptionsKey(Quality q) => $"{Recipe.Id}|{DiffusionFor(q)?.Name}";
     public bool NeedsBaseDownload(Quality q) => IsBuiltin5B && q == Quality.Massima && BaseFile is null;
 
     public Dictionary<string, ModelFile> FilesFor(Quality q)
@@ -89,9 +93,9 @@ public static class ModelLibrary
     /// <summary>Cartella giusta per un tipo riconosciuto, null se va chiesto all'utente.</summary>
     public static string? CategoryOf(FileKind k) => k switch
     {
-        FileKind.Wan5B or FileKind.WanT2V or FileKind.WanVace => "diffusion_models",
-        FileKind.VaeWan22 or FileKind.VaeWan21 => "vae",
-        FileKind.Umt5 or FileKind.T5Xxl => "text_encoders",
+        FileKind.Wan5B or FileKind.WanT2V or FileKind.WanVace or FileKind.H3 or FileKind.H3HyperFlow => "diffusion_models",
+        FileKind.VaeWan22 or FileKind.VaeWan21 or FileKind.H3Vae or FileKind.H3VaeAudio => "vae",
+        FileKind.Umt5 or FileKind.T5Xxl or FileKind.H3Testo => "text_encoders",
         _ => null
     };
 
@@ -106,6 +110,11 @@ public static class ModelLibrary
             (ModelFamily.WanVace, "diffusion_model", FileKind.WanVace) => true,
             (ModelFamily.WanT2V or ModelFamily.WanVace, "vae", FileKind.VaeWan21) => true,
             (ModelFamily.Wan22_5B or ModelFamily.WanT2V or ModelFamily.WanVace, "t5xxl", FileKind.Umt5) => true,
+            (ModelFamily.MiniMaxH3, "diffusion_model", FileKind.H3) => true,
+            (ModelFamily.HyperFlowH3, "diffusion_model", FileKind.H3HyperFlow) => true,
+            (ModelFamily.MiniMaxH3 or ModelFamily.HyperFlowH3, "llm", FileKind.H3Testo) => true,
+            (ModelFamily.MiniMaxH3 or ModelFamily.HyperFlowH3, "vae", FileKind.H3Vae) => true,
+            (ModelFamily.MiniMaxH3 or ModelFamily.HyperFlowH3, "audio_vae", FileKind.H3VaeAudio) => true,
             _ => false
         };
     }
@@ -194,7 +203,7 @@ public static class ModelLibrary
     public static string? Problem(ModelFile f, IReadOnlyList<ModelSet> sets, IEnumerable<Recipe> recipes, Settings s)
     {
         if (s.Assignments.TryGetValue(f.Name, out var a) && a.Count > 0) return null;
-        if (f.Kind is FileKind.WanI2V or FileKind.WanS2V or FileKind.Lora or FileKind.Rovinato) return f.Detail;
+        if (f.Kind is FileKind.WanI2V or FileKind.WanS2V or FileKind.H3NonUsabile or FileKind.Lora or FileKind.Rovinato) return f.Detail;
         if (f.Kind == FileKind.ModelloDiTesto)
         {
             var need = recipes.Where(r => RecipeGroups.IsVisible(r, s) && r.Slot("llm") is not null).Select(r => r.Name).ToList();

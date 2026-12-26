@@ -33,8 +33,8 @@ public sealed class HistoryViewModel : Observable
         {
             if (p is not HistoryItem { Entry: var e }) return;
             var s = _m.Settings;
-            (s.Quality, s.Aspect, s.DurationSeconds, s.Fps, s.FileFormat, s.NegativePrompt, s.FixedSeed, s.Seed, s.Advanced) =
-                (e.Quality, e.Aspect, e.Seconds, e.FpsChoice, e.Format, e.NegativePrompt, true, e.Seed, e.Advanced.Clone());
+            (s.Quality, s.Aspect, s.DurationSeconds, s.Fps, s.FileFormat, s.NegativePrompt, s.FixedSeed, s.Seed) =
+                (e.Quality, e.Aspect, e.Seconds, e.FpsChoice, e.Format, e.NegativePrompt, true, e.Seed);
             _m.Save();
             _m.Generate.Reuse(e);
             _m.SettingsPage.Refresh();

@@ -20,7 +20,7 @@ public sealed class SettingsViewModel : Observable
         PickVideoDir = new(() => { if (PickFolder(S.VideoDir) is { } d) { S.VideoDir = d; Changed(); } });
         AddModelDir = new(async () => { if (PickFolder(S.ModelDirs[0]) is { } d && !S.ModelDirs.Contains(d, StringComparer.OrdinalIgnoreCase)) { S.ModelDirs.Add(d); Changed(); await _m.ReloadAsync(true); } }, () => !_m.Generate.IsWorking);
         RemoveModelDir = new(async p => { if (p is string d && S.ModelDirs.Count > 1) { S.ModelDirs.Remove(d); Changed(); await _m.ReloadAsync(true); } }, _ => S.ModelDirs.Count > 1 && !_m.Generate.IsWorking);
-        ResetAdvanced = new(() => { S.Advanced = new(); Changed(); }, () => !S.Advanced.IsEmpty);
+        ResetAdvanced = new(() => Edit(a => (a.Steps, a.Cfg, a.Sampler, a.Scheduler, a.FlowShift) = (null, null, null, null, null)), () => !A.IsEmpty);
         UpdateEngine = new(async () => await UpdateAsync(), () => !IsUpdating && !_m.Generate.IsWorking);
         RollbackEngine = new(async () => await RollbackAsync(), () => !IsUpdating && !_m.Generate.IsWorking && _m.Updater.CanRollback);
     }
@@ -103,12 +103,23 @@ public sealed class SettingsViewModel : Observable
     private const string FromProfile = "From profile";
     public IReadOnlyList<string> Samplers => [FromProfile, .. _m.Options.Samplers];
     public IReadOnlyList<string> Schedulers => [FromProfile, .. _m.Options.Schedulers];
-    public string Sampler { get => string.IsNullOrEmpty(S.Advanced.Sampler) ? FromProfile : S.Advanced.Sampler; set { if (value is null || value == Sampler) return; S.Advanced.Sampler = value == FromProfile ? null : value; Changed(); } }
-    public string Scheduler { get => string.IsNullOrEmpty(S.Advanced.Scheduler) ? FromProfile : S.Advanced.Scheduler; set { if (value is null || value == Scheduler) return; S.Advanced.Scheduler = value == FromProfile ? null : value; Changed(); } }
-    public string Steps { get => S.Advanced.Steps?.ToString() ?? ""; set { if (value.Trim() == "") S.Advanced.Steps = null; else if (int.TryParse(value, out var v) && v is >= 1 and <= 200) S.Advanced.Steps = v; Changed(); } }
-    public string Cfg { get => Show(S.Advanced.Cfg); set { if (Read(value, 0, 50, out var v)) S.Advanced.Cfg = v; Changed(); } }
-    public string FlowShift { get => Show(S.Advanced.FlowShift); set { if (Read(value, 0, 100, out var v)) S.Advanced.FlowShift = v; Changed(); } }
-    public string AdvancedNote => S.Advanced.IsEmpty ? "Empty fields use the right values for the chosen model and quality." : "You have changed some values. With the fast model, values other than the profile's ruin the video without giving any error.";
+    /// <summary>Copia dei valori del modello scelto: ogni modifica passa da <see cref="Edit"/>.</summary>
+    private AdvancedSettings A => _m.Generate.SelectedSet is { } s ? S.AdvancedFor(s, S.Quality) : new();
+    private void Edit(Action<AdvancedSettings> change)
+    {
+        if (_m.Generate.SelectedSet is { } s) { var a = A; change(a); S.SetAdvanced(s, S.Quality, a); }
+        Changed();
+    }
+    public bool HasModel => _m.Generate.SelectedSet is not null;
+    public string AdvancedTarget => _m.Generate.SelectedSet is { } s ? $"These values apply only to {s.Recipe.Name} ({s.DiffusionFor(S.Quality)?.Name ?? "model to download"})." : "Add a model first: these values are kept separately for each one.";
+    public string Sampler { get => A.Sampler is { Length: > 0 } x ? x : FromProfile; set { if (value is null || value == Sampler) return; Edit(a => a.Sampler = value == FromProfile ? null : value); } }
+    public string Scheduler { get => A.Scheduler is { Length: > 0 } x ? x : FromProfile; set { if (value is null || value == Scheduler) return; Edit(a => a.Scheduler = value == FromProfile ? null : value); } }
+    public string Steps { get => A.Steps?.ToString() ?? ""; set => Edit(a => { if (value.Trim() == "") a.Steps = null; else if (int.TryParse(value, out var v) && v is >= 1 and <= 200) a.Steps = v; }); }
+    public string Cfg { get => Show(A.Cfg); set => Edit(a => { if (Read(value, 0, 50, out var v)) a.Cfg = v; }); }
+    public string FlowShift { get => Show(A.FlowShift); set => Edit(a => { if (Read(value, 0, 100, out var v)) a.FlowShift = v; }); }
+    private bool IsFastModel => _m.Generate.SelectedSet is { } s && (s.DiffusionFor(S.Quality)?.IsFast == true || s.Recipe.Defaults.CustomSigmas is { Count: > 0 });
+    public string AdvancedNote => A.IsEmpty ? "Empty fields use the right values for the chosen model and quality."
+        : IsFastModel ? "You have changed some values. With a fast model, values other than the profile's ruin the video without giving any error." : "You have changed some values for this model.";
     private static string Show(double? d) => d?.ToString("0.###", CultureInfo.CurrentCulture) ?? "";
     private static bool Read(string t, double min, double max, out double? v)
     {

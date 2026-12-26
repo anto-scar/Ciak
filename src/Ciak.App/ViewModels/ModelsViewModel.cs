@@ -186,7 +186,8 @@ public sealed class ModelsViewModel : Observable
         if (recipes.Count == 0) { await _m.TellAsync(f.Name, f.Detail); return null; }
         var d = new DialogViewModel(f.Name, f.Detail + (text ? " If you want, you can add it only as a helper for one of the models below, which need one." : " Choose which model it belongs to and which part it is: this is usually written on the page you downloaded it from."), "Add", "Don't add")
         { Recipes = recipes, SlotFilter = r => text ? r.Slots.Where(s => s.Id == "llm") : r.Slots };
-        d.Recipe = recipes[0];
+        // Con più modelli possibili non se ne propone uno: accettare il primo per sbaglio assegna il file a quello sbagliato.
+        if (recipes.Count == 1) d.Recipe = recipes[0];
         if (await _m.AskAsync(d) != 0 || d.Recipe is null || d.Slot is null) return null;
         return (new(d.Recipe.Id, d.Slot.Id), d.Slot.Categories.FirstOrDefault() ?? "diffusion_models");
     }

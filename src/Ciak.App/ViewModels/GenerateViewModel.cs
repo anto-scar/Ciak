@@ -135,7 +135,11 @@ public sealed class GenerateViewModel : Observable
     private double _vramPercent;
     public double VramPercent { get => _vramPercent; private set => Set(ref _vramPercent, value); }
 
+    private const double SlowVideo = 600;
     private double? _estimate;
+    private TimeEstimator _live = new();
+    private string? _remedyNotice, _slowNotice;
+    private bool _stepsCanChange;
 
     private async Task TickAsync()
     {
@@ -152,8 +156,16 @@ public sealed class GenerateViewModel : Observable
     private void UpdateTime()
     {
         var t = $"Elapsed {Labels.Time(_clock.Elapsed)}";
-        if (_estimate is { } e) t += _clock.Elapsed.TotalSeconds < e ? $" · about {Labels.Time(TimeSpan.FromSeconds(e - _clock.Elapsed.TotalSeconds))} left" : " · almost done";
+        double now = _clock.Elapsed.TotalSeconds;
+        double? live = _live.Remaining(now), known = _estimate - now;
+        // Il tempo della volta scorsa comprende tutto, ma se questa volta va più piano conta la misura in corso.
+        if (known > (live ?? 0)) t += $" · about {Labels.Time(TimeSpan.FromSeconds(known.Value))} left";
+        else if (live > 0) t += $" · about {Labels.Time(TimeSpan.FromSeconds(live.Value))} left" + (_live.FramesExcluded ? ", plus creating the frames" : "");
+        else if (known is not null) t += " · almost done";
         TimeText = t;
+        if (live is { } l) _slowNotice = now + l <= SlowVideo ? null
+            : $"This video needs about {Math.Round((now + l) / 60)} minutes in total{(_live.FramesExcluded ? ", plus the time to create the frames" : "")}. You can cancel it and choose a lower quality or a shorter duration" + (_stepsCanChange ? ", or fewer steps in Settings → Advanced." : ".");
+        Notice = _remedyNotice ?? _slowNotice;
     }
 
     public async Task EnqueueAsync(VideoRequest? q)
@@ -224,6 +236,9 @@ public sealed class GenerateViewModel : Observable
         _clock.Restart();
         _estimate = _m.Settings.Timings.TryGetValue(q.TimingKey, out var t) ? t : null;
         (Preview, ResultFile, Notice, StageText, Progress, IsIndeterminate) = (null, null, null, "Preparing the engine", 0, true);
+        (_live, _remedyNotice, _slowNotice) = (new(), null, null);
+        // Dove l'elenco dei sigma fa parte del modello, cambiare i passi rovina il video: non va suggerito.
+        _stepsCanChange = q.Profile.Sample.Sigmas is null && q.Set.Recipe.Defaults.CustomSigmas is not { Count: > 0 };
         UpdateTime();
         var progress = new Progress<GenProgress>(OnProgress);
         bool wasUntried = RecipeGroups.IsUntried(q.Set.Recipe, _m.Settings);
@@ -295,7 +310,9 @@ public sealed class GenerateViewModel : Observable
     {
         if (_cts is null || IsCancelling) return;
         StageText = p.Text;
-        Notice = p.Notice;
+        _remedyNotice = p.Notice;
+        _live.Update(_clock.Elapsed.TotalSeconds, p);
+        UpdateTime();
         // La barra riguarda il passaggio in corso, non tutto il lavoro: per questo accanto c'è sempre il nome del passaggio.
         IsIndeterminate = p.Total is null or 0;
         Progress = p.Total > 0 ? 100.0 * (p.Done ?? 0) / p.Total.Value : 0;
@@ -327,7 +344,13 @@ public sealed class GenerateViewModel : Observable
     public void Reuse(HistoryEntry e)
     {
         Prompt = e.Prompt;
-        if (ReadySets.FirstOrDefault(s => s.Key == e.SetKey) is { } s) SelectedSet = s;
+        // I valori avanzati sono del modello con cui è stato fatto il video: se non c'è più non vanno dati a un altro.
+        if (ReadySets.FirstOrDefault(s => s.Key == e.SetKey) is { } s)
+        {
+            _m.Settings.SetAdvanced(s, e.Quality, e.Advanced);
+            _m.Save();
+            SelectedSet = s;
+        }
         RaiseSummary();
         _m.Page = 0;
     }

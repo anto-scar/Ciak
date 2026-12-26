@@ -41,7 +41,10 @@ public sealed class Settings
     public List<string> ModelDirs { get; set; } = [AppInfo.DefaultModelsDir];
     public string GpuName { get; set; } = "";
     public MemoryMode Memory { get; set; } = MemoryMode.Automatica;
-    public AdvancedSettings Advanced { get; set; } = new();
+    /// <summary>Solo per leggere i file della 1.0.0, dove i valori valevano per tutti i modelli: <see cref="MigrateAdvanced"/> li sposta.</summary>
+    public AdvancedSettings? Advanced { get; set; }
+    /// <summary>Valori avanzati per modello, con la chiave di <see cref="ModelSet.OptionsKey"/>.</summary>
+    public Dictionary<string, AdvancedSettings> AdvancedByModel { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public string LastSetKey { get; set; } = "";
     /// <summary>Correzioni a mano della casella "modello veloce", per nome di file.</summary>
@@ -57,6 +60,26 @@ public sealed class Settings
     /// <summary>Tempi misurati in secondi, per modello, risoluzione e durata.</summary>
     public Dictionary<string, double> Timings { get; set; } = [];
 
+    /// <summary>Una copia: per cambiarla serve <see cref="SetAdvanced"/>.</summary>
+    public AdvancedSettings AdvancedFor(ModelSet set, Quality q) => AdvancedByModel.TryGetValue(set.OptionsKey(q), out var a) ? a.Clone() : new();
+
+    public void SetAdvanced(ModelSet set, Quality q, AdvancedSettings a)
+    {
+        if (a.IsEmpty) AdvancedByModel.Remove(set.OptionsKey(q)); else AdvancedByModel[set.OptionsKey(q)] = a.Clone();
+    }
+
+    /// <summary>Assegna i valori della 1.0.0 all'ultimo modello usato, l'unico a cui erano di sicuro destinati. Vero se le impostazioni vanno salvate.</summary>
+    public bool MigrateAdvanced(IReadOnlyList<ModelSet> sets)
+    {
+        if (Advanced is null || sets.Count == 0) return false;
+        var last = LastSetKey.Length == 0
+            ? sets.FirstOrDefault(s => s.IsReady && s.Recipe.Id == "wan22-ti2v-5b") ?? sets.FirstOrDefault(s => s.IsReady)
+            : sets.FirstOrDefault(s => s.Key == LastSetKey) ?? sets.FirstOrDefault(s => s.Recipe.Id == LastSetKey.Split('|')[0]);
+        if (!Advanced.IsEmpty && last?.DiffusionFor(Quality) is not null) SetAdvanced(last, Quality, Advanced);
+        Advanced = null;
+        return true;
+    }
+
     public void Normalize()
     {
         DurationSeconds = Math.Clamp(DurationSeconds, 1, 30);
@@ -68,7 +91,7 @@ public sealed class Settings
         ModelDirs = [.. (ModelDirs ?? []).Where(d => !string.IsNullOrWhiteSpace(d)).Distinct(StringComparer.OrdinalIgnoreCase)];
         if (ModelDirs.Count == 0) ModelDirs = [AppInfo.DefaultModelsDir];
         if (string.IsNullOrWhiteSpace(VideoDir)) VideoDir = AppInfo.DefaultVideoDir;
-        Advanced ??= new();
+        AdvancedByModel = new((AdvancedByModel ?? []).Where(p => p.Value is { IsEmpty: false }), StringComparer.OrdinalIgnoreCase);
         FastOverrides = new(FastOverrides ?? [], StringComparer.OrdinalIgnoreCase);
         Assignments = new(Assignments ?? [], StringComparer.OrdinalIgnoreCase);
     }

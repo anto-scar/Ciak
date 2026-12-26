@@ -86,9 +86,9 @@ public class FileTest
         using var c = new Cartella(); var st = new SettingsStore(Path.Combine(c.Path, "s.json"));
         Assert.Equal((Quality.Alta, 5, "mp4"), (st.Load().Quality, st.Load().DurationSeconds, st.Load().FileFormat));
         var s = new Settings { Quality = Quality.Bozza, DurationSeconds = 12, Aspect = Aspect.Verticale, Fps = 16, NegativePrompt = "più \"scuro\"" };
-        s.Advanced.Steps = 7; s.FastOverrides["A.gguf"] = false; s.Assignments["B.gguf"] = [new("ltx25-dev", "vae")]; s.LearnedRemedies["k"] = new() { VaeOnCpu = true, Scale = 0.0078125 };
+        s.AdvancedByModel["m|x.gguf"] = new() { Steps = 7 }; s.AdvancedByModel["vuoto"] = new(); s.FastOverrides["A.gguf"] = false; s.Assignments["B.gguf"] = [new("ltx25-dev", "vae")]; s.LearnedRemedies["k"] = new() { VaeOnCpu = true, Scale = 0.0078125 };
         st.Save(s); var r = st.Load();
-        Assert.Equal((s.Quality, 12, s.Aspect, 16, s.NegativePrompt, 7), (r.Quality, r.DurationSeconds, r.Aspect, r.Fps, r.NegativePrompt, r.Advanced.Steps));
+        Assert.Equal((s.Quality, 12, s.Aspect, 16, s.NegativePrompt, 7, 1), (r.Quality, r.DurationSeconds, r.Aspect, r.Fps, r.NegativePrompt, r.AdvancedByModel["M|x.gguf"].Steps, r.AdvancedByModel.Count));
         Assert.False(r.FastOverrides["a.GGUF"]); Assert.Equal(new SlotAssignment("ltx25-dev", "vae"), r.Assignments["b.gguf"][0]); Assert.Equal(s.LearnedRemedies["k"], r.LearnedRemedies["k"]);
     }
 

@@ -6,7 +6,7 @@ Ciak is a friendly window on top of [stable-diffusion.cpp](https://github.com/le
 
 ## Install
 
-1. Download `Ciak-Setup-1.0.0.exe` from the [latest release](https://github.com/anto-scar/Ciak/releases/latest) and run it. It doesn't need administrator rights.
+1. Download `Ciak-Setup-1.0.1.exe` from the [latest release](https://github.com/anto-scar/Ciak/releases/latest) and run it. It doesn't need administrator rights.
 2. The setup is not digitally signed, so Windows SmartScreen may show a warning: choose **More info → Run anyway**.
 3. Open Ciak, go to **Models** and press **Download the recommended set** (FastWan 2.2 5B, about 12.9 GB).
 4. Go to **Generate**, describe your video and press **Generate**. English usually gives better results.

@@ -1,5 +1,5 @@
 ; Programma di installazione di Ciak (Inno Setup 6). Istruzioni in README.md.
-#define Ver "1.0.0"
+#define Ver "1.0.1"
 
 [Setup]
 AppId={{6F0C1B0E-6B0C-4B7E-9E57-3C1A5D2F7A41}
