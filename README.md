@@ -120,7 +120,7 @@ FastWan 2.2 5B is the recommended model and the one Ciak was built around. Ciak 
 - MiniMax H3 FL2VA, HyperFlow H3 Flash FL2VA
 - LingBot Video Dense 1.3B, LingBot Video MoE 30B A3B
 
-**Of these, only FastWan has been used to make complete videos during development.** MiniMax H3 was recognised and started, but the test runs were cancelled after a few steps. The rest are untested. Large models are moved in pieces between RAM and the graphics card, so they can be very slow on an 8 GB card.
+**Of these, only Wan 2.2 TI2V 5B, with the FastWan file, has been used to make complete videos during development.** MiniMax H3 was recognised and started, but the test runs were cancelled after a few steps. The rest are untested. Large models are moved in pieces between RAM and the graphics card, so they can be very slow on an 8 GB card.
 
 To add your own files, press **Add files** on the **Models** page. A model usually needs three parts: the diffusion model, a text encoder and a VAE. Ciak shows **Ready** when it has them all, or tells you what is missing. LoRA files and models that only work from an image are not supported.
 
