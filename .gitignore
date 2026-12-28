@@ -9,3 +9,11 @@ obj/
 TestResults/
 /setup/runtime/
 /setup/output/
+/artifacts/
+*.log
+*.pfx
+*.snk
+.env
+# Personal working notes: kept only on the author's PC
+/CLAUDE.md
+/Ciak-PROMPT.md

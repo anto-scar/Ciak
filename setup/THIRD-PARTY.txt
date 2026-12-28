@@ -6,7 +6,7 @@ stable-diffusion.cpp master-1307-0a45f1e (MIT), with ggml and other libraries
 FFmpeg 9.1, "full" build by gyan.dev (GNU GPL v3)
   Ciak runs ffmpeg.exe and ffprobe.exe as separate, unmodified programs.
   Source code: https://github.com/FFmpeg/FFmpeg/commit/74e4393595
-  Build and library details: licenses\ffmpeg-build-info.txt and https://www.gyan.dev/ffmpeg/builds/
+  Exact build options and version of every included library: licenses\ffmpeg-build-info.txt and https://www.gyan.dev/ffmpeg/builds/
 
 .NET 10 runtime and WPF (MIT)
   https://github.com/dotnet/runtime  https://github.com/dotnet/wpf
